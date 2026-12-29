@@ -11,5 +11,5 @@ from the cheapest to one that used 478,448 gas. The other nine are not here:
   it starts from the end of the block before.
 * Four were missing part of their starting state when they were saved.
 
-The other four had already been replayed on Stellar. A replay on Stellar carries everything it started from,
+Four more had already been replayed on Stellar. A replay on Stellar carries everything it started from,
 so `node tools/keep.mjs` read them back from there.
