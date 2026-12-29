@@ -6,7 +6,7 @@
 use crate::gas;
 use crate::machine::{Machine, Message, Rules};
 use crate::word::Word;
-use crate::world::{keccak, Code};
+use crate::world::{keccak, Code, Log};
 use alloc::vec::Vec;
 
 /// Why a contract stopped running.
@@ -531,6 +531,18 @@ fn swap(r: &mut Run) -> Next {
     Ok(())
 }
 
+fn log(r: &mut Run) -> Next {
+    r.writable()?;
+    let count = r.code.bytes[r.pc - 1] as usize - 0xa0;
+    let (at, len) = r.pop_range()?;
+    r.charge(375 * count as u64 + 8 * len as u64)?;
+    let topics = (0..count).map(|_| r.pop()).collect();
+    let address = r.machine.world.accounts[r.call.account].address;
+    let data = r.memory[at..at + len].to_vec();
+    r.machine.world.logs.push(Log { address, topics, data });
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 struct Instruction {
     run: fn(&mut Run) -> Next,
@@ -646,6 +658,16 @@ const fn table() -> [Instruction; 256] {
         t[0x90 + n] = Instruction {
             run: swap,
             gas: 3,
+            takes: n as u8 + 2,
+            room: 1024,
+        };
+        n += 1;
+    }
+    n = 0;
+    while n < 5 {
+        t[0xa0 + n] = Instruction {
+            run: log,
+            gas: 375,
             takes: n as u8 + 2,
             room: 1024,
         };
