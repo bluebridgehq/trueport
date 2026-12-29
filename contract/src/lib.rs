@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use machine::{Block, Invalid, Machine, Rules, Transaction};
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Bytes, BytesN, Env};
 use word::Word;
-use world::{keccak, to_vec, World};
+use world::{keccak, store_code, to_vec, Code, World};
 
 /// STELLAR on a phone keypad. A signature for this network is useless on Ethereum, and the reverse.
 pub const CHAIN_ID: u64 = 7835527;
@@ -134,5 +134,27 @@ impl Evm {
     /// Shows what a call would do. Nothing is saved.
     pub fn view(e: Env, from: BytesN<20>, to: Option<BytesN<20>>, value: BytesN<32>, data: Bytes) -> Result<Receipt, Error> {
         call(&e, from.to_array(), to, value, data, false)
+    }
+
+    /// Stores contract code under its own hash. Safe for anyone to call, since the hash fixes the content.
+    pub fn put_code(e: Env, code: Bytes) -> BytesN<32> {
+        BytesN::from_array(&e, &store_code(&e, &Code::new(to_vec(&code))))
+    }
+
+    pub fn account(e: Env, address: BytesN<20>) -> (BytesN<32>, u64, BytesN<32>) {
+        let mut w = World::new(&e, true);
+        let i = w.account(&address.to_array());
+        let a = &w.accounts[i];
+        (
+            BytesN::from_array(&e, &a.balance.to_bytes()),
+            a.nonce,
+            BytesN::from_array(&e, &a.code_hash),
+        )
+    }
+
+    pub fn code(e: Env, address: BytesN<20>) -> Bytes {
+        let mut w = World::new(&e, true);
+        let i = w.account(&address.to_array());
+        Bytes::from_slice(&e, &w.code(i).bytes)
     }
 }
