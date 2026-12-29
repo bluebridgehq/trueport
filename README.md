@@ -159,11 +159,3 @@ this, and `npm run prove`, on every push.
 | `docs` | How it is built, the evidence, and the result of every random replay |
 
 The bridge remembers only the transactions sent through it. The contract itself checks every signature.
-
-## Earlier work
-
-Neon ran Ethereum contracts on Solana, and Aurora does so on NEAR. For Stellar, Solang compiles Solidity, which
-needs the source code and a new build. We have not found another project that runs already compiled Ethereum
-contracts on Stellar.
-
-The fonts in `web/fonts` are Funnel Display and Funnel Sans, under the SIL Open Font License.
