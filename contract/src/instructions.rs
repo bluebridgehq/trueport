@@ -186,6 +186,36 @@ fn shift(n: Word) -> u32 {
     n.small().map_or(256, |x| x.min(256)) as u32
 }
 
+/// Instructions that put one value on the stack.
+macro_rules! facts {
+    ($($name:ident: |$r:ident| $made:expr;)*) => {
+        $(fn $name($r: &mut Run) -> Next {
+            let w = $made;
+            $r.put(w)
+        })*
+    };
+}
+
+facts! {
+    address: |r| Word::from_address(&r.machine.world.accounts[r.call.account].address);
+    origin: |r| Word::from_address(&r.machine.origin);
+    caller: |r| Word::from_address(&r.call.caller);
+    call_value: |r| r.call.value;
+    call_data_size: |r| Word::new(r.call.data.len() as u64);
+    code_size: |r| Word::new(r.code.bytes.len() as u64);
+    gas_price: |r| r.machine.price;
+    return_data_size: |r| Word::new(r.returned.len() as u64);
+    coinbase: |r| Word::from_address(&r.machine.block.coinbase);
+    timestamp: |r| Word::new(r.machine.block.timestamp);
+    number: |r| Word::new(r.machine.block.number);
+    random: |r| r.machine.block.random;
+    gas_limit: |r| Word::new(r.machine.block.gas_limit);
+    chain_id: |r| Word::new(r.machine.block.chain_id);
+    self_balance: |r| r.machine.world.accounts[r.call.account].balance;
+    base_fee: |r| r.machine.block.base_fee;
+    blob_base_fee: |r| r.machine.block.blob_base_fee;
+}
+
 fn stop(_: &mut Run) -> Next {
     Err(Stop::Done)
 }
@@ -274,6 +304,11 @@ fn return_data_copy(r: &mut Run) -> Next {
     r.charge(3 * gas::words(len))?;
     copy_in(&mut r.memory, &r.returned, to, from, len);
     Ok(())
+}
+
+/// BLOCKHASH and BLOBHASH. Stellar does not show contracts old ledger hashes, and we take no blobs.
+fn no_hash(r: &mut Run) -> Next {
+    one(r, |_| Word::ZERO)
 }
 
 fn drop_top(r: &mut Run) -> Next {
@@ -490,10 +525,29 @@ const fn table() -> [Instruction; 256] {
         0x1d: sar, 3, 2, 1;
         0x1e: leading_zeros, 5, 1, 1;
         0x20: hash, 30, 2, 1;
+        0x30: address, 2, 0, 1;
+        0x32: origin, 2, 0, 1;
+        0x33: caller, 2, 0, 1;
+        0x34: call_value, 2, 0, 1;
         0x35: call_data_load, 3, 1, 1;
+        0x36: call_data_size, 2, 0, 1;
         0x37: call_data_copy, 3, 3, 0;
+        0x38: code_size, 2, 0, 1;
         0x39: code_copy, 3, 3, 0;
+        0x3a: gas_price, 2, 0, 1;
+        0x3d: return_data_size, 2, 0, 1;
         0x3e: return_data_copy, 3, 3, 0;
+        0x40: no_hash, 20, 1, 1;
+        0x41: coinbase, 2, 0, 1;
+        0x42: timestamp, 2, 0, 1;
+        0x43: number, 2, 0, 1;
+        0x44: random, 2, 0, 1;
+        0x45: gas_limit, 2, 0, 1;
+        0x46: chain_id, 2, 0, 1;
+        0x47: self_balance, 5, 0, 1;
+        0x48: base_fee, 2, 0, 1;
+        0x49: no_hash, 3, 1, 1;
+        0x4a: blob_base_fee, 2, 0, 1;
         0x50: drop_top, 2, 1, 0;
         0x51: load, 3, 1, 1;
         0x52: store, 3, 2, 0;
