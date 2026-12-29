@@ -125,6 +125,14 @@ impl<'r, 'e> Run<'r, 'e> {
     }
 }
 
+/// Copies from a source that is treated as if it had endless zeros after it.
+fn copy_in(memory: &mut [u8], source: &[u8], to: usize, from: Word, len: usize) {
+    let from = from.small().map_or(source.len(), |f| (f as usize).min(source.len()));
+    let have = len.min(source.len() - from);
+    memory[to..to + have].copy_from_slice(&source[from..from + have]);
+    memory[to + have..to + len].fill(0);
+}
+
 #[inline(always)]
 fn two(r: &mut Run, make: impl Fn(Word, Word) -> Word) -> Next {
     let a = r.pop();
@@ -222,6 +230,50 @@ fn hash(r: &mut Run) -> Next {
     r.charge(6 * gas::words(len))?;
     let hash = keccak(r.machine.env, &r.memory[at..at + len]);
     r.put(Word::from_bytes(&hash))
+}
+
+fn call_data_load(r: &mut Run) -> Next {
+    let at = r.pop();
+    let data = &r.call.data[..];
+    let w = match at.small() {
+        Some(i) if i < data.len() as u64 => {
+            let i = i as usize;
+            match data.get(i..i + 32) {
+                Some(b) => Word::from_bytes(b.try_into().unwrap_or(&[0; 32])),
+                None => Word::from_slice(&data[i..]).shl(8 * (32 - (data.len() - i) as u32)),
+            }
+        }
+        _ => Word::ZERO,
+    };
+    r.put(w)
+}
+
+fn call_data_copy(r: &mut Run) -> Next {
+    let (to, from, len) = (r.pop(), r.pop(), r.pop());
+    let (to, len) = r.reach(to, len)?;
+    r.charge(3 * gas::words(len))?;
+    copy_in(&mut r.memory, &r.call.data, to, from, len);
+    Ok(())
+}
+
+fn code_copy(r: &mut Run) -> Next {
+    let (to, from, len) = (r.pop(), r.pop(), r.pop());
+    let (to, len) = r.reach(to, len)?;
+    r.charge(3 * gas::words(len))?;
+    copy_in(&mut r.memory, &r.code.bytes, to, from, len);
+    Ok(())
+}
+
+fn return_data_copy(r: &mut Run) -> Next {
+    let (to, from, len) = (r.pop(), r.pop(), r.pop());
+    let end = from.small().zip(len.small()).and_then(|(a, b)| a.checked_add(b));
+    if end.is_none_or(|e| e > r.returned.len() as u64) {
+        return Err(Stop::Fail);
+    }
+    let (to, len) = r.reach(to, len)?;
+    r.charge(3 * gas::words(len))?;
+    copy_in(&mut r.memory, &r.returned, to, from, len);
+    Ok(())
 }
 
 fn drop_top(r: &mut Run) -> Next {
@@ -438,6 +490,10 @@ const fn table() -> [Instruction; 256] {
         0x1d: sar, 3, 2, 1;
         0x1e: leading_zeros, 5, 1, 1;
         0x20: hash, 30, 2, 1;
+        0x35: call_data_load, 3, 1, 1;
+        0x37: call_data_copy, 3, 3, 0;
+        0x39: code_copy, 3, 3, 0;
+        0x3e: return_data_copy, 3, 3, 0;
         0x50: drop_top, 2, 1, 0;
         0x51: load, 3, 1, 1;
         0x52: store, 3, 2, 0;
