@@ -18,6 +18,8 @@ const WHITE = '#ffffff',
   SUN = '#ffc61a',
   RED = '#ff5b45',
   GREY = '#cfd6ee'
+const DUSK = '#1b1f4e'
+export const RESULTS = { same: '#7d89f5', depends: SUN, different: RED, none: '#dfe4f7' }
 const NAMES = ['check', 'app', 'money', 'match']
 const WALL = 4.4,
   STOREY = 5.15,
@@ -51,7 +53,7 @@ export class Building extends Painter {
     this.pull = [0, 0]
     this.lean = [0, 0]
     this.over = ''
-    this.spots = {}
+    this.spots = { picked: [0, 0, 0] }
     this.quiet = matchMedia('(prefers-reduced-motion: reduce)')
     this.wake = () => {
       if (!this.frame) this.frame = requestAnimationFrame((n) => this.draw(n))
@@ -385,6 +387,60 @@ export class Building extends Painter {
       this.shop(x, 0.08 + Math.sin(k * Math.PI) * 4.4, z, 1.05)
     }
   }
+  // Every transaction we replayed, one block each. The ones that did the most work are tall, and stand at the back.
+  field() {
+    const { replays, only, picked } = this.s,
+      side = Math.ceil(Math.sqrt(replays.length)) || 1,
+      gap = 10.6 / side
+    this.put('block', 0, -0.25, 0, 5.6, 0.25, 5.6, 0.08, DUSK)
+    this.put('block', 0, -0.72, 0, 5.9, 0.24, 5.9, 0.08, SUN)
+    this.put('block', 0, -0.98, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+    if (this.cells?.length !== side * side) {
+      this.cells = Array.from({ length: side * side }, (_, i) => [i % side, Math.floor(i / side)])
+      this.cells.sort(([a, b], [c, d]) => a + b - c - d || Math.abs(a - b) - Math.abs(c - d))
+    }
+    const lit = Object.fromEntries(Object.keys(RESULTS).map((r) => [r, this.ease('lit' + r, !only || only === r ? 1 : 0, 7)]))
+    this.stood = replays.map(({ tall, result }, i) => {
+      const [c, r] = this.cells[i],
+        on = lit[result],
+        up = back(this.since('field', 0.6, 0.2 + (i / replays.length) * 1.1)),
+        h = Math.max(0.03, (0.05 + tall * 1.4 * (0.25 + 0.75 * on)) * up),
+        x = (c - (side - 1) / 2) * gap,
+        z = (r - (side - 1) / 2) * gap,
+        me = i === picked
+      this.put(
+        'block',
+        x,
+        h + (me ? 0.12 : 0),
+        z,
+        gap * 0.41,
+        h,
+        gap * 0.41,
+        0.03,
+        blend('#333a80', me ? WHITE : RESULTS[result], me ? 1 : on),
+        0,
+        me ? 1 : 0.15 * on,
+      )
+      return [x, h * 2, z]
+    })
+    if (this.stood[picked]) this.spots.picked = this.stood[picked]
+  }
+  // Which block of the field is under a point on the screen, or -1.
+  under(clientX, clientY) {
+    const c = this.canvas.getBoundingClientRect(),
+      a = this.at?.field
+    if (!a?.m || !this.stood) return -1
+    const [px, py] = [clientX - c.left, clientY - c.top]
+    let [best, near] = [-1, 18]
+    this.stood.forEach(([x, h, z], i) => {
+      const [bx, by] = this.look(a.m, a, 0, [x, 0, z]),
+        [, ty] = this.look(a.m, a, 0, [x, h, z]),
+        d = Math.hypot(px - bx, py - clamp(py, ty, by))
+      // The later ones stand in front.
+      if (d <= near) [best, near] = [i, Math.max(d, 4)]
+    })
+    return best
+  }
   base() {
     this.put('block', 0, -0.55, 0, 5.9, 0.55, 5.9, 0.12, SUN)
     this.put('block', 0, -1.25, 0, 6.4, 0.18, 6.4, 0.08, INK)
@@ -442,9 +498,9 @@ export class Building extends Painter {
     }
     if (name === 'build') wide = 17.8
     if (name === 'field') {
-      up = 0.9 * cos + 7.6 * sin
-      down = -0.4 * cos - 7.7 * sin
-      wide = 15.4
+      up = 2.8 * cos + 7.4 * sin
+      down = -1 * cos - 8.3 * sin
+      wide = 17
     }
     if (name === 'move') {
       wide = 16.6
@@ -508,6 +564,7 @@ export class Building extends Painter {
     // The floors come together as the page opens, and part a little while a swap goes through.
     this.open = (1 - smooth(this.since('open', 1.4, 0.15))) * 1.6 + 1.4 + this.ease('open', running ? 0.7 : 0, 4)
     for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field']) at[name] = this.rooms[name] ? this.where(name) : GONE
+    this.at = at
     const { tower, build } = at,
       pinned = build.seen && build.top < H * 0.55 && build.top + build.h > H * 0.45
     if (pinned && this.on !== s.step) {
@@ -515,7 +572,8 @@ export class Building extends Painter {
       this.entered[NAMES[s.step]] = this.now
     }
     if (!build.seen) this.on = -1
-    for (const name of [...NAMES, 'try']) if (at[name].seen && this.entered[name] === undefined && at[name].top < H * 0.7) this.entered[name] = this.now
+    for (const name of [...NAMES, 'try', 'field'])
+      if (at[name].seen && this.entered[name] === undefined && at[name].top < H * 0.7) this.entered[name] = this.now
     this.wipe()
     const passes = [],
       any = tower.seen || build.seen || NAMES.some((n) => at[n].seen),
@@ -616,7 +674,7 @@ export class Building extends Painter {
       const a = at[name]
       if (a.seen) {
         a.m = angle(name)
-        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: name === 'move' })
+        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: name === 'move' || name === 'field' })
       }
     }
     extra('move', 5, () => this.move())
@@ -644,6 +702,7 @@ export class Building extends Painter {
       this.shell(0)
       this.bring()
     })
+    extra('field', 5, () => this.field())
     extra('cheat', 5, () => {
       this.shell(0)
       this.cheat()
