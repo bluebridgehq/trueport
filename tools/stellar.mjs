@@ -27,8 +27,9 @@ export const explorer = (hash) => `https://stellar.expert/explorer/testnet/tx/${
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 // Stellar's node turns us away when it is busy, and its library may call that "Account not found", so we ask again
-// underneath it. That is safe even when sending, since a transaction only counts once.
+// underneath it, and after a dropped connection. That is safe even when sending, since a transaction only counts once.
 const BUSY = /queue full|retry later|status code (429|50[234])/i
+const CUT_OFF = /fetch failed|network|timeout|timed out|socket|ECONN|EAI_AGAIN/i
 const post = server.httpClient.post.bind(server.httpClient)
 server.httpClient.post = async (...question) => {
   for (let wait = 500; ; wait *= 2) {
@@ -36,9 +37,10 @@ server.httpClient.post = async (...question) => {
       (r) => [r, r.data?.error],
       (e) => [null, e],
     )
-    if (failure && wait <= 8000 && BUSY.test(failure.message)) await sleep(wait * (1 + Math.random()))
+    const cut = !answer && CUT_OFF.test(failure.message)
+    if (failure && wait <= 8000 && (cut || BUSY.test(failure.message))) await sleep(wait * (1 + Math.random()))
     else if (answer) return answer
-    else throw failure
+    else throw cut ? new Error("Stellar's test network is not answering, please try again") : failure
   }
 }
 
