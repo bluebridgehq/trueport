@@ -11,6 +11,24 @@ export const live = existsSync(HERE) ? JSON.parse(readFileSync(HERE)) : {}
 export const record = (facts) => writeFileSync(HERE, JSON.stringify(Object.assign(live, facts), null, 2) + '\n')
 export const explorer = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`
 
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+
+// Stellar's node turns us away when it is busy, and its library may call that "Account not found", so we ask again
+// underneath it. That is safe even when sending, since a transaction only counts once.
+const BUSY = /queue full|retry later|status code (429|50[234])/i
+const post = server.httpClient.post.bind(server.httpClient)
+server.httpClient.post = async (...question) => {
+  for (let wait = 500; ; wait *= 2) {
+    const [answer, failure] = await post(...question).then(
+      (r) => [r, r.data?.error],
+      (e) => [null, e],
+    )
+    if (failure && wait <= 8000 && BUSY.test(failure.message)) await sleep(wait * (1 + Math.random()))
+    else if (answer) return answer
+    else throw failure
+  }
+}
+
 // In the order of the contract's error numbers.
 const REASONS = [
   'refused by the contract',
@@ -72,7 +90,6 @@ export const payer = once(async () => {
 // Asking is free, so it does not matter who asks.
 const ANYONE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
 
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const build = (account, operation) =>
   new TransactionBuilder(account, { fee: '1000000', networkPassphrase: Networks.TESTNET }).addOperation(operation).setTimeout(120).build()
 
