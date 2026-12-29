@@ -316,4 +316,33 @@ impl<'a> World<'a> {
         self.set_balance(to, self.accounts[to].balance.add(value));
         true
     }
+
+    pub fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            journal: self.journal.len(),
+            logs: self.logs.len(),
+            refund: self.refund,
+        }
+    }
+
+    pub fn undo_to(&mut self, c: Checkpoint) {
+        while self.journal.len() > c.journal {
+            match self.journal.pop().unwrap() {
+                Undo::Balance(i, v) => self.accounts[i].balance = v,
+                Undo::Nonce(i, v) => self.accounts[i].nonce = v,
+                Undo::Code(i) => {
+                    self.accounts[i].code_hash = [0; 32];
+                    self.accounts[i].code = None;
+                }
+                Undo::Slot(i, v) => self.slots[i].value = v,
+                Undo::Transient(i, v) => self.transient[i].value = v,
+                Undo::ColdAccount(i) => self.accounts[i].warm = false,
+                Undo::ColdSlot(i) => self.slots[i].warm = false,
+                Undo::Created(i) => self.accounts[i].created = false,
+                Undo::Destroyed(i) => self.accounts[i].destroyed = false,
+            }
+        }
+        self.logs.truncate(c.logs);
+        self.refund = c.refund;
+    }
 }
