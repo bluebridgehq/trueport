@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- head -->
+    <title>Try to cheat it: Verbatim</title>
+    <meta name="description" content="Change a signed payment, or use it twice, and watch the contract on Stellar refuse it." />
+    <script type="module" src="cheat.mjs"></script>
+  </head>
+  <body>
+    <!-- header -->
+    <main class="own">
+      <section class="wide try">
+        <div class="say">
+          <h1>Try to cheat it.</h1>
+          <p class="lead">
+            This wallet holds <b id="holds">90</b> test XLM. It signed one payment, and then we threw its key away. Can you get more money out of it?
+          </p>
+          <div class="picks" data-wrap role="group" aria-label="Pick a trick">
+            <button type="button" aria-pressed="false" data-trick="more">Take all 90 XLM</button>
+            <button type="button" aria-pressed="false" data-trick="me">Send it to yourself</button>
+            <button type="button" aria-pressed="false" data-trick="twice">Use it a second time</button>
+            <button type="button" aria-pressed="false" data-trick="elsewhere">Use one from Ethereum</button>
+          </div>
+          <table class="slip">
+            <caption class="hide">
+              What the payment says
+            </caption>
+            <tbody id="slip"></tbody>
+          </table>
+          <div class="end">
+            <div aria-live="polite">
+              <strong id="end">This is the payment it signed.</strong><span id="end-more">It was used once already. Pick a trick to begin.</span>
+            </div>
+            <span class="links"><a id="paid" target="_blank" rel="noopener">See the real payment on Stellar</a></span>
+          </div>
+          <details>
+            <summary>Change it by hand</summary>
+            <form class="use" id="hand">
+              <label for="raw">The signed payment, as the contract reads it</label>
+              <textarea id="raw" rows="5" spellcheck="false" autocomplete="off"></textarea>
+              <button class="plain" type="submit">Send this one</button>
+            </form>
+          </details>
+        </div>
+        <div class="room" data-room="cheat">
+          <span class="tag" data-side="below" data-at="letter"><span id="letter">10 XLM, signed</span></span
+          ><span class="tag" data-at="-2.2,1.2,-2.2"><span id="behind">90 XLM left</span></span>
+        </div>
+      </section>
+
+      <section class="wide questions">
+        <h2>Why it holds.</h2>
+        <div>
+          <details open>
+            <summary>Who checks the signature?</summary>
+            <p>
+              The contract on Stellar does, every time. Our server only passes payments on, so it could try all of these tricks too, and it would be refused in
+              the same way.
+            </p>
+          </details>
+          <details>
+            <summary>Is this a real check, or a show?</summary>
+            <p>
+              Each try goes to the real contract on Stellar's test network, as a trial run. A refused payment is never written down there, so there is no
+              transaction to link to. You can also send your own with any Ethereum tool, at <span class="address">http://localhost:8790</span>/rpc.
+            </p>
+          </details>
+          <details>
+            <summary>How else was this tested?</summary>
+            <p>
+              We took signed swaps and payments and changed them one bit at a time, 3,560 times in all. Not once did the signer's money move.
+              <a href="/proof">See every test</a>
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>
