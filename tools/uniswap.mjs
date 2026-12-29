@@ -2,9 +2,9 @@
 //   node tools/uniswap.mjs setup         creates it from the transactions that created it on Ethereum
 //   node tools/uniswap.mjs swap [XLM]    trades XLM for Stellar USDC through it
 import { Interface, formatEther, formatUnits, parseEther } from 'ethers'
-import { Asset, Networks, Operation, TransactionBuilder, xdr } from '@stellar/stellar-sdk'
+import { Asset, Networks, Operation, xdr } from '@stellar/stellar-sdk'
 import { ask as ethereum } from './ethereum.mjs'
-import { ask, bytes, explorer, hex, live, maybe, number, payer, record, send, server, who, word } from './stellar.mjs'
+import { ask, bytes, classic, explorer, hex, live, maybe, number, payer, record, send, server, who, word } from './stellar.mjs'
 
 const ORIGINAL = {
   weth: ['0xb95343413e459a0f97461812111254163ae53467855c0d73e0f1e7c5b8442fa3', '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'],
@@ -73,17 +73,6 @@ async function compare(name, { address, home }, swaps = []) {
   console.log(`   ${name}: all ${ours.length / 2 - 1} bytes are the same as on Ethereum${swaps.length ? ', apart from the two addresses given at creation' : ''}`)
 }
 
-async function classic(...operations) {
-  const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: '10000', networkPassphrase: Networks.TESTNET })
-  operations.forEach((o) => tx.addOperation(o))
-  const ready = tx.setTimeout(120).build()
-  ready.sign(key)
-  const sent = await server.sendTransaction(ready)
-  const r = await server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 1000 })
-  if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${sent.hash}: ${r.status}`)
-  return sent.hash
-}
-
 async function setup() {
   const weth = await create('weth')
   const factory = await create('factory', (input) => input.slice(0, -40) + mine.slice(2))
@@ -105,6 +94,7 @@ async function setup() {
   // The pool opens at the live price. The test USDC comes from Stellar's own test exchange.
   const dollars = (BigInt(POOL_XLM) * price) / 10n
   const bought = await classic(
+    key,
     Operation.changeTrust({ asset: USDC }),
     Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(), sendMax: '1500', destination: key.publicKey(), destAsset: USDC, destAmount: formatUnits(dollars, 7),
@@ -136,7 +126,7 @@ async function swap(xlm = '10') {
   const got = (await dollars()) - before
   console.log(`Received ${short(got)} USDC`)
   const trusts = await server.getAssetBalance?.(key.publicKey(), USDC, Networks.TESTNET).catch(() => null)
-  if (!trusts?.balanceEntry) await classic(Operation.changeTrust({ asset: USDC }))
+  if (!trusts?.balanceEntry) await classic(key, Operation.changeTrust({ asset: USDC }))
   await use(`Sent the ${short(got)} USDC out to ${key.publicKey().slice(0, 6)}…, as ordinary Stellar USDC`, usdc.ethereum, 0, 'withdraw', key.publicKey(), got)
 }
 

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { encodeRlp, keccak256 } from 'ethers'
 import { addState, ask as ethereum, buildCase, loadTransaction, simulate } from './ethereum.mjs'
-import { ask, bytes, codeIsStored, fields, hex, list, number, sendFrom } from './stellar.mjs'
+import { ask, bytes, codeIsStored, fields, hex, list, number, work } from './stellar.mjs'
 
 const NOTHING = '0x' + '0'.repeat(64)
 const SAVED = new URL('../contract/tests/mainnet/', import.meta.url)
@@ -72,7 +72,7 @@ async function storeCode(state, tell) {
   const there = await Promise.all(unsure.map(codeIsStored))
   const needed = unsure.filter((_, i) => !there[i])
   if (needed.length) tell('copying', needed.length)
-  await Promise.all(needed.map((hash, i) => sendFrom(i, 'put_code', bytes(codes.get(hash)))))
+  await Promise.all(needed.map((hash) => work('put_code', bytes(codes.get(hash)))))
   for (const hash of codes.keys()) stored.add(hash)
 }
 
@@ -115,7 +115,7 @@ export async function replay(hash, tell = () => {}) {
     return { ...result, verdict: problem ? 'depends' : 'different', refused: { stellar: e.message, ethereum: problem } }
   }
   tell('running')
-  const r = await sendFrom(0, 'replay', ...replayArguments(c))
+  const r = await work('replay', ...replayArguments(c))
   const got = r.value.receipt
   const stellar = { ok: got.ok, gas: Number(got.gas_used), events: Number(got.log_count), eventsHash: hex(got.logs_hash) }
   Object.assign(result, { stellar, transaction: r.hash, fee: r.fee, share: r.cpu / 4e8 })

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { Account, Address, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk'
+import { Account, Address, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk'
 
 const HERE = new URL('../deployment.json', import.meta.url)
 const ACCOUNT = new URL('../.account', import.meta.url)
@@ -138,14 +138,17 @@ async function outcome({ hash, turn }, key) {
   return { status: 'NOT_FOUND' }
 }
 
+// An app may touch more once the clock has moved since the trial run. Uniswap does, right after someone else's trade.
+// Stellar then stops it and changes nothing, so it is safe to try again.
 async function deliver(operation, key) {
   let sent, r
-  while (!r) {
+  for (let failed = 0; ; ) {
     sent = await offer(operation, key)
     r = await outcome(sent, key)
+    if (r?.status === 'SUCCESS') break
+    if (r?.status === 'NOT_FOUND' || (r && ++failed === 5)) throw new Error(`Stellar transaction ${sent.hash}: ${r.status}`)
   }
   const { hash, used } = sent
-  if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${hash}: ${r.status}`)
   return {
     hash,
     ledger: r.ledger,
@@ -158,11 +161,14 @@ async function deliver(operation, key) {
 // A Stellar account may only have one transaction waiting, so each account sends its own one at a time.
 function line(account) {
   let last = Promise.resolve()
-  return (operation) => {
-    const job = last.then(async () => deliver(operation, await account()))
+  const join = (operation) => {
+    join.waiting++
+    const job = last.then(async () => deliver(operation, await account())).finally(() => join.waiting--)
     last = job.catch(() => {})
     return job
   }
+  join.waiting = 0
+  return join
 }
 
 /// Sends one operation from the paying account and waits for it.
@@ -170,7 +176,29 @@ export const submit = line(payer)
 const call = (fn, args) => new Contract(live.contract).call(fn, ...args)
 export const send = (fn, ...args) => submit(call(fn, args))
 
-// Extra accounts worked out from the paying one, so long jobs run side by side and nobody's swap waits for them.
+/// Sends operations that do not involve a contract, such as an ordinary Stellar payment.
+export async function classic(key, ...operations) {
+  const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: '10000', networkPassphrase: Networks.TESTNET })
+  operations.forEach((o) => tx.addOperation(o))
+  const ready = tx.setTimeout(120).build()
+  ready.sign(key)
+  const sent = await server.sendTransaction(ready)
+  const r = await server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 1000 })
+  if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${sent.hash}: ${r.status}`)
+  return sent.hash
+}
+
+/// Tops the paying account up when it runs low, with an account the test faucet fills and we empty.
+export async function refill(low = 3000n) {
+  const destination = (await payer()).publicKey()
+  if ((await server.getAccountEntry(destination)).balance > low * 10_000_000n) return false
+  const extra = Keypair.random()
+  await askFaucet(extra.publicKey())
+  await classic(extra, Operation.accountMerge({ destination }))
+  return true
+}
+
+// Extra accounts worked out from the paying one, so people do not wait for each other.
 const helper = (n) =>
   once(async () => {
     const seed = createHash('sha256').update((await payer()).rawSecretKey()).update(`helper ${n}`).digest()
@@ -181,6 +209,11 @@ const helper = (n) =>
     })
     return key
   })
-const helpers = [1, 2, 3, 4].map((n) => line(helper(n)))
-/// The same as `send`, from one of the extra accounts.
-export const sendFrom = (n, fn, ...args) => helpers[n % helpers.length](call(fn, args))
+const lines = (...numbers) => numbers.map((n) => line(helper(n)))
+const workers = lines(1, 2, 3, 4)
+const couriers = lines(5, 6, 7, 8)
+
+/// The same as `send`, from whichever extra account is least busy.
+export const work = (fn, ...args) => workers.reduce((a, b) => (b.waiting < a.waiting ? b : a))(call(fn, args))
+/// Delivers what an Ethereum address signed. One address always gets the same account, so its transactions stay in order.
+export const courier = (address, fn, ...args) => couriers[Number(BigInt(address) % 4n)](call(fn, args))
