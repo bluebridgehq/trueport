@@ -272,169 +272,36 @@
         </div>
       </section>
 
-      <section class="wide facts" aria-label="What was tested">
-        <p>We ran 628 of Ethereum's official tests, and every one gave the right answer.</p>
-        <p>We took 19 recent transactions at random. 16 came out exactly the same, and 3 need an earlier one first, so nobody can run them alone.</p>
-        <p>The biggest one so far cost 0.0072 XLM in Stellar fees.</p>
-        <div class="folds">
-          <details>
-            <summary>Every test</summary>
-            <div class="box">
-              <table class="num">
-                <thead>
-                  <tr>
-                    <th scope="col" style="width: 50%">What was tested</th>
-                    <th scope="col" style="width: 20%">Result</th>
-                    <th scope="col">Compared with</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">Ethereum's official test cases</th>
-                    <td>628 of 628</td>
-                    <td>The official answers</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Built in helpers, such as signature checks and hashes</th>
-                    <td>146 of 146</td>
-                    <td>A real Ethereum node</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Mistakes put into the engine on purpose</th>
-                    <td>12 of 12 caught</td>
-                    <td>Our own tests</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">XLM, tokens and price feeds, in normal use and under attack</th>
-                    <td>12 of 12</td>
-                    <td>Our own tests</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Signed swaps and payments, each changed by a single bit</th>
-                    <td>3,560 tried, and the signer's money never moved</td>
-                    <td>Our own tests</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Real transactions, saved with everything they started from</th>
-                    <td>29 of 29</td>
-                    <td>Ethereum's own record</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Random recent transactions that can run alone</th>
-                    <td>16 of 16</td>
-                    <td>Ethereum's own record</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </details>
-          <details>
-            <summary>Every transaction, and the contract</summary>
-            <div class="box">
-              <table class="num">
-                <thead>
-                  <tr>
-                    <th scope="col" style="width: 46%">What happened on Stellar</th>
-                    <th scope="col" style="width: 34%">Details</th>
-                    <th scope="col" style="width: 20%">Open it</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">WETH created from its original bytes</th>
-                    <td>3,124 bytes</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/937812ae137dfe784296a588d904a4cb21a0137adf8e8875e61597eb13321c5e"
-                        target="_blank"
-                        rel="noopener"
-                        >937812ae</a
-                      >
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Uniswap factory created</th>
-                    <td>13,859 bytes</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/06788507890656e4838220b05d74d84acedea6a47328871e0f201f520a80067e"
-                        target="_blank"
-                        rel="noopener"
-                        >06788507</a
-                      >
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Uniswap router created</th>
-                    <td>21,943 bytes</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/42fd4dc1d014f893ebf99f8fa9fd9bc6ba40640bf1c0fd375a9b1f5c4f6f5623"
-                        target="_blank"
-                        rel="noopener"
-                        >42fd4dc1</a
-                      >
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">XLM and USDC pool opened</th>
-                    <td>At the price from Stellar's feed</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/2f09eb84ab851b85082602324b922a0afb5b829ace64275f5a8adefcbca1d2e1"
-                        target="_blank"
-                        rel="noopener"
-                        >2f09eb84</a
-                      >
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">A Stellar account swapped 10 XLM</th>
-                    <td>1.0989703 USDC received</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/a6651b22875c84b45300a484ecd353fe825486cd70c9df526c83f1841bd43146"
-                        target="_blank"
-                        rel="noopener"
-                        >a6651b22</a
-                      >
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">That USDC taken out to the Stellar account</th>
-                    <td>Back as ordinary Stellar USDC</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e"
-                        target="_blank"
-                        rel="noopener"
-                        >964d5cf5</a
-                      >
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">An Ethereum key swapped 10 XLM</th>
-                    <td>1.0412 USDC received</td>
-                    <td>
-                      <a
-                        href="https://stellar.expert/explorer/testnet/tx/64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf"
-                        target="_blank"
-                        rel="noopener"
-                        >64e5eb10</a
-                      >
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p style="padding-top: 16px; overflow-wrap: anywhere">
-              The contract on Stellar's test network is
-              <a href="https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA" target="_blank" rel="noopener"
-                >CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA</a
+      <section class="wide more" id="more">
+        <h2>Check it yourself.</h2>
+        <ul>
+          <li>
+            <h3>Bring a contract</h3>
+            <p>Paste the address of a contract on Ethereum. We create the original on Stellar, and you see that the code is the same.</p>
+            <form class="ask" action="/bring">
+              <label class="hide" for="bring">The address of a contract on Ethereum</label
+              ><input id="bring" name="address" type="text" required autocomplete="off" spellcheck="false" placeholder="An address, 0x…" /><button
+                class="plain"
+                type="submit"
               >
+                Find it
+              </button>
+            </form>
+          </li>
+          <li>
+            <h3>Try to cheat it</h3>
+            <p>A wallet holds 90 test XLM, and we threw its key away. Change its payment, or use it twice, and see if you can get the money out.</p>
+            <a class="plain" href="/cheat">Start cheating</a>
+          </li>
+          <li>
+            <h3>See every result</h3>
+            <p>
+              We ran 628 of Ethereum's official tests, and every one gave the right answer. Then we took 1,000 real transactions at random. All of the results
+              are there, good or bad.
             </p>
-          </details>
-        </div>
+            <a class="plain" href="/proof">See the results</a>
+          </li>
+        </ul>
       </section>
 
       <section class="wide build" id="build">
@@ -471,8 +338,9 @@
             <details>
               <summary>How to run it on your own computer</summary>
               <p>
-                You need Node 20 or newer. After downloading the project, run npm install and then npm start to open this page on your own computer. Use npm run
-                replay to compare a fresh Ethereum transaction, or npm run swap to trade through Uniswap. A free test account is made for you.
+                You need Node 22.12 or newer. After downloading the project, run npm install and then npm start to open this page on your own computer. Use npm
+                run replay to compare a fresh Ethereum transaction, npm run swap to trade through Uniswap, or npm run bring with an address to bring a contract.
+                A free test account is made for you.
               </p>
             </details>
             <details>
@@ -496,8 +364,8 @@
           <details>
             <summary>What can't it do yet?</summary>
             <p>
-              A very large Ethereum transaction may not fit, because each one has to fit inside one Stellar transaction. The biggest so far used about a third
-              of the room.
+              A very large Ethereum transaction may not fit, because each one has to fit inside one Stellar transaction. Of the 1,000 we took at random, 2 were
+              too big.
             </p>
             <p>
               Apart from the ones we saved, it can only compare transactions from about the last 15 minutes, because the free Ethereum service we use forgets
@@ -514,12 +382,15 @@
             <summary>Can your server move my money?</summary>
             <p>
               No. It passes on what you signed and pays Stellar's fee. The contract checks your signature itself, and changing anything you signed makes it stop
-              working.
+              working. You can <a href="/cheat">try to cheat it</a> yourself.
             </p>
           </details>
           <details>
             <summary>Which apps work?</summary>
-            <p>Uniswap V2 is running now. Real transactions from Uniswap v4, USDC, USDT and smart wallets have been run again with the same answer.</p>
+            <p>
+              Uniswap V2 is running now. Real transactions from Uniswap v4, USDC, USDT and smart wallets have been run again with the same answer. To see if
+              yours works, <a href="/bring">bring it here</a>.
+            </p>
           </details>
           <details>
             <summary>Are Uniswap, MetaMask or Stellar behind this?</summary>
