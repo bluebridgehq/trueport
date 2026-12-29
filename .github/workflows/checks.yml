@@ -57,11 +57,12 @@ jobs:
       - run: npm ci
       - run: node tools/test/price.mjs
       - run: npm run prove
-      - name: Use it the way an Ethereum app would
+      - name: Use it the way an Ethereum app and the pages would
         run: |
           npm start &
           curl --silent --retry 20 --retry-connrefused --retry-delay 1 --output /dev/null http://localhost:8790
           node bridge/test/tools.mjs
+          node bridge/test/pages.mjs
 
   format:
     name: Check the formatting

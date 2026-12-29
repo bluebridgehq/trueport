@@ -53,8 +53,8 @@ npm run swap          # trades 10 test XLM for test USDC through the original Un
 npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract from Ethereum on Stellar, here Bored Ape
 ```
 
-While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would. Foundry
-works through it too: add `--rpc-url http://localhost:8790/rpc --legacy --gas-price 0`.
+While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would, and
+`node bridge/test/pages.mjs` checks every page. Foundry works through it too: add `--rpc-url http://localhost:8790/rpc --legacy --gas-price 0`.
 
 ## What is real and what is not
 
