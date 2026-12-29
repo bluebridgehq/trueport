@@ -85,7 +85,7 @@ export async function original(asked, instead = {}) {
   const code = (await ethereum('eth_getCode', address, 'latest')).toLowerCase()
   if (code === '0x' || code.startsWith('0xef0100'))
     throw problem('empty', 'There is no contract at that address on Ethereum. It may be an ordinary wallet, or be on another network')
-  const found = { address: getAddress(address), front, name: known.name ?? null, size: code.length / 2 - 1, abi: known.abi ?? [] }
+  const found = { address: getAddress(address), front, name: known.name ?? null, size: code.length / 2 - 1, starts: code.slice(0, 122), abi: known.abi ?? [] }
   if (known.creation) {
     let { given } = known
     for (const [there, here] of Object.entries(instead)) given = given.replaceAll(there.slice(2).toLowerCase(), here.slice(2).toLowerCase())

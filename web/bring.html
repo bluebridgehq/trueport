@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- head -->
+    <title>Bring a contract to Stellar: Verbatim</title>
+    <meta name="description" content="Paste the address of a contract on Ethereum. Verbatim creates it on Stellar from the same bytes and compares the two." />
+    <script type="module" src="bring.mjs"></script>
+  </head>
+  <body>
+    <!-- header -->
+    <main class="own">
+      <section class="wide try">
+        <div class="say">
+          <h1>Bring your own contract.</h1>
+          <p class="lead">
+            Paste the address of a contract on Ethereum, or pick one of these. We create it on Stellar from the same bytes, then compare the two.
+          </p>
+          <div class="picks" data-wrap role="group" aria-label="Pick a contract">
+            <button type="button" aria-pressed="false" data-address="0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D">Bored Ape Yacht Club</button>
+            <button type="button" aria-pressed="false" data-address="0xdAC17F958D2ee523a2206206994597C13D831ec7">USDT</button>
+            <button type="button" aria-pressed="false" data-address="0x000000000004444c5dc75cB358380D2e3dE08A90">Uniswap v4</button>
+            <button type="button" aria-pressed="false" data-address="0x41675C099F32341bf84BFc5382aF534df5C7461a">Safe wallet</button>
+          </div>
+          <form class="ask" id="ask">
+            <label class="hide" for="address">The address of a contract on Ethereum</label
+            ><input id="address" name="address" type="text" autocomplete="off" spellcheck="false" placeholder="Or paste an address, 0x…" /><button
+              class="go"
+              type="submit"
+            >
+              Find it
+            </button>
+          </form>
+          <div class="end">
+            <div aria-live="polite"><strong id="end">Pick one to begin.</strong><span id="end-more">You don't need a wallet or any money for this.</span></div>
+            <p class="soft" id="careful" hidden></p>
+            <span class="links" id="links" hidden
+              ><a id="on-ethereum" target="_blank" rel="noopener">See it on Ethereum</a
+              ><a id="on-stellar" target="_blank" rel="noopener">See it on Stellar</a></span
+            >
+          </div>
+          <div class="pair" id="ready" hidden>
+            <button class="go" type="button" id="create">Create it on Stellar</button
+            ><button class="quiet" type="button" id="wallet">Sign with MetaMask instead</button>
+          </div>
+        </div>
+        <div class="room" data-room="bring">
+          <span class="tag" data-at="-5,4.5,1.2"><span>On Ethereum</span></span
+          ><span class="tag" data-at="-1,4.5,-5"><span>On Stellar</span></span>
+        </div>
+      </section>
+
+      <section class="wide build" id="alive" hidden>
+        <div class="say">
+          <h2>It answers for itself.</h2>
+          <p>We asked the copy on Stellar a few of its own questions. It starts fresh, so it has none of the balances or history from Ethereum.</p>
+          <dl id="says"></dl>
+        </div>
+        <div class="stack">
+          <h3>Use it</h3>
+          <p>Its address on Stellar is <b class="long" id="copy"></b>. Any Ethereum tool can use it there, and so can you, right here.</p>
+          <form class="use" id="use">
+            <label for="which">What to do</label>
+            <select id="which"></select>
+            <div id="inputs"></div>
+            <button class="plain" type="submit" id="do">Ask</button>
+          </form>
+          <p class="long" id="answer" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="wide questions">
+        <h2>Good to know.</h2>
+        <div>
+          <details open>
+            <summary>What does it mean that the code is the same?</summary>
+            <p>
+              Ethereum runs contracts as a list of bytes. We read that list from Ethereum and from Stellar, and compare them one by one. Some contracts write
+              their own address or settings into their code when they are created. Those bytes are different on every network, so we count them apart and tell
+              you how many there are.
+            </p>
+          </details>
+          <details>
+            <summary>Which contracts can't come across?</summary>
+            <p>
+              Some need another contract to be there first, such as a token or a price feed, and refuse to start without it. For those we copy the code only,
+              and the copy starts empty. A few are too big to be created in a single Stellar transaction.
+            </p>
+          </details>
+          <details>
+            <summary>Can I do this from the command line?</summary>
+            <p>
+              Yes, with npm run bring and the address. If the contract was given the address of another one that is already on Stellar, add the old address, an
+              equals sign and the new one. That is how Uniswap was set up here.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>
