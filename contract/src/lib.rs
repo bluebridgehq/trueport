@@ -3,6 +3,7 @@
 extern crate alloc;
 
 pub mod gas;
+pub mod machine;
 pub mod tx;
 pub mod word;
 pub mod world;
