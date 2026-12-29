@@ -157,7 +157,7 @@ it alone from the same starting point, and check that it gives the same answer a
 
 ## Limits
 
-* One Ethereum transaction has to fit in one Stellar transaction. A swap uses about 3% of the computing that is
+* One Ethereum transaction has to fit in one Stellar transaction. A swap uses about 4% of the computing that is
   allowed.
 * Contracts can call each other 64 levels deep. Ethereum allows 1,024.
 * Transactions with blobs or temporary smart accounts are refused, and the newest helpers (blobs, BLS and Blake2)
