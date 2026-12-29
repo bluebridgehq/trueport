@@ -5,8 +5,9 @@
 //! Written that way a step cost about 60,000 units. Small functions bring it down to a few hundred.
 use crate::gas;
 use crate::machine::{Machine, Message, Rules};
+use crate::precompile;
 use crate::word::Word;
-use crate::world::{keccak, Code, Log};
+use crate::world::{keccak, Address, Code, Log};
 use alloc::vec::Vec;
 
 /// Why a contract stopped running.
@@ -130,6 +131,21 @@ impl<'r, 'e> Run<'r, 'e> {
         } else {
             Ok(())
         }
+    }
+
+    /// Charges for using an account, which costs more the first time.
+    #[inline(never)]
+    pub fn touch(&mut self, address: &Address) -> Result<usize, Stop> {
+        let world = &mut self.machine.world;
+        let a = world.account(address);
+        let known = world.warm_account(a) || precompile::is_one(self.machine.block.rules, address);
+        self.charge(if known { gas::WARM } else { gas::COLD_ACCOUNT })?;
+        Ok(a)
+    }
+
+    fn pop_account(&mut self) -> Result<usize, Stop> {
+        let address = self.pop().to_address();
+        self.touch(&address)
     }
 }
 
@@ -270,6 +286,11 @@ fn hash(r: &mut Run) -> Next {
     r.put(Word::from_bytes(&hash))
 }
 
+fn balance(r: &mut Run) -> Next {
+    let a = r.pop_account()?;
+    r.put(r.machine.world.accounts[a].balance)
+}
+
 fn call_data_load(r: &mut Run) -> Next {
     let at = r.pop();
     let data = &r.call.data[..];
@@ -302,6 +323,22 @@ fn code_copy(r: &mut Run) -> Next {
     Ok(())
 }
 
+fn other_code_size(r: &mut Run) -> Next {
+    let a = r.pop_account()?;
+    let size = r.machine.world.code(a).bytes.len();
+    r.put_small(size as u64)
+}
+
+fn other_code_copy(r: &mut Run) -> Next {
+    let a = r.pop_account()?;
+    let (to, from, len) = (r.pop(), r.pop(), r.pop());
+    let (to, len) = r.reach(to, len)?;
+    r.charge(3 * gas::words(len))?;
+    let other = r.machine.world.code(a);
+    copy_in(&mut r.memory, &other.bytes, to, from, len);
+    Ok(())
+}
+
 fn return_data_copy(r: &mut Run) -> Next {
     let (to, from, len) = (r.pop(), r.pop(), r.pop());
     let end = from.small().zip(len.small()).and_then(|(a, b)| a.checked_add(b));
@@ -312,6 +349,19 @@ fn return_data_copy(r: &mut Run) -> Next {
     r.charge(3 * gas::words(len))?;
     copy_in(&mut r.memory, &r.returned, to, from, len);
     Ok(())
+}
+
+fn other_code_hash(r: &mut Run) -> Next {
+    let a = r.pop_account()?;
+    let world = &r.machine.world;
+    let hash = if world.is_empty(a) {
+        Word::ZERO
+    } else if world.accounts[a].code_hash == [0; 32] {
+        Word::from_bytes(&keccak(r.machine.env, &[]))
+    } else {
+        Word::from_bytes(&world.accounts[a].code_hash)
+    };
+    r.put(hash)
 }
 
 /// BLOCKHASH and BLOBHASH. Stellar does not show contracts old ledger hashes, and we take no blobs.
@@ -616,6 +666,7 @@ const fn table() -> [Instruction; 256] {
         0x1e: leading_zeros, 5, 1, 1;
         0x20: hash, 30, 2, 1;
         0x30: address, 2, 0, 1;
+        0x31: balance, 0, 1, 1;
         0x32: origin, 2, 0, 1;
         0x33: caller, 2, 0, 1;
         0x34: call_value, 2, 0, 1;
@@ -625,8 +676,11 @@ const fn table() -> [Instruction; 256] {
         0x38: code_size, 2, 0, 1;
         0x39: code_copy, 3, 3, 0;
         0x3a: gas_price, 2, 0, 1;
+        0x3b: other_code_size, 0, 1, 1;
+        0x3c: other_code_copy, 0, 4, 0;
         0x3d: return_data_size, 2, 0, 1;
         0x3e: return_data_copy, 3, 3, 0;
+        0x3f: other_code_hash, 0, 1, 1;
         0x40: no_hash, 20, 1, 1;
         0x41: coinbase, 2, 0, 1;
         0x42: timestamp, 2, 0, 1;
