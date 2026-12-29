@@ -120,6 +120,8 @@ pub struct World<'a> {
     pub logs: Vec<Log>,
     journal: Vec<Undo>,
     pub refund: i64,
+    /// State a replay needed but was not given.
+    pub missing: Vec<(Address, Option<Word>)>,
 }
 
 pub fn to_vec(b: &Bytes) -> Vec<u8> {
@@ -154,6 +156,7 @@ impl<'a> World<'a> {
             logs: Vec::new(),
             journal: Vec::with_capacity(64),
             refund: 0,
+            missing: Vec::new(),
         }
     }
 
@@ -189,7 +192,12 @@ impl<'a> World<'a> {
         };
         match stored {
             Some(s) => self.add_account(*address, Word::from_bytes(&s.0.to_array()), s.1, s.2.to_array(), None),
-            None => self.add_account(*address, Word::ZERO, 0, [0; 32], None),
+            None => {
+                if !self.live {
+                    self.missing.push((*address, None));
+                }
+                self.add_account(*address, Word::ZERO, 0, [0; 32], None)
+            }
         }
     }
 
@@ -267,6 +275,9 @@ impl<'a> World<'a> {
     fn read_slot(&mut self, account: usize, key: Word) -> usize {
         let e = self.env;
         let created = self.accounts[account].created;
+        if !self.live && !created {
+            self.missing.push((self.accounts[account].address, Some(key)));
+        }
         let stored: Option<BytesN<32>> = if self.live && !created {
             let address = BytesN::from_array(e, &self.accounts[account].address);
             e.storage()

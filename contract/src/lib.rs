@@ -59,6 +59,38 @@ pub struct Receipt {
     pub created: Option<BytesN<20>>,
 }
 
+/// A receipt, plus any state the run needed that the caller did not supply. Trust the receipt
+/// only when nothing is missing.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Replayed {
+    pub receipt: Receipt,
+    pub missing: soroban_sdk::Vec<(BytesN<20>, Option<BytesN<32>>)>,
+}
+
+/// The surroundings of a past Ethereum transaction.
+#[contracttype]
+#[derive(Clone)]
+pub struct PastBlock {
+    pub base_fee: BytesN<32>,
+    pub blob_base_fee: BytesN<32>,
+    pub chain_id: u64,
+    pub coinbase: BytesN<20>,
+    pub gas_limit: u64,
+    pub number: u64,
+    pub random: BytesN<32>,
+    pub rules: u32,
+    pub timestamp: u64,
+}
+
+#[contracttype]
+#[derive(Clone)]
+pub struct PastAccount(pub BytesN<20>, pub BytesN<32>, pub u64, pub BytesN<32>);
+
+#[contracttype]
+#[derive(Clone)]
+pub struct PastSlot(pub BytesN<20>, pub BytesN<32>, pub BytesN<32>);
+
 #[contract]
 pub struct Evm;
 
@@ -139,6 +171,51 @@ impl Evm {
     /// Stores contract code under its own hash. Safe for anyone to call, since the hash fixes the content.
     pub fn put_code(e: Env, code: Bytes) -> BytesN<32> {
         BytesN::from_array(&e, &store_code(&e, &Code::new(to_vec(&code))))
+    }
+
+    /// Runs a past Ethereum transaction again from the state it started with. Nothing is saved.
+    pub fn replay(
+        e: Env,
+        block: PastBlock,
+        raw: Bytes,
+        accounts: soroban_sdk::Vec<PastAccount>,
+        slots: soroban_sdk::Vec<PastSlot>,
+    ) -> Result<Replayed, Error> {
+        let s = tx::parse(&to_vec(&raw)).ok_or(Error::Unreadable)?;
+        let from = s.signer(&e);
+        let mut world = World::new(&e, false);
+        for a in accounts {
+            world.add_account(a.0.to_array(), Word::from_bytes(&a.1.to_array()), a.2, a.3.to_array(), None);
+        }
+        for s in slots {
+            let account = world.account(&s.0.to_array());
+            world.add_slot(account, Word::from_bytes(&s.1.to_array()), Word::from_bytes(&s.2.to_array()));
+        }
+        let block = Block {
+            rules: match block.rules {
+                0 => Rules::Cancun,
+                1 => Rules::Prague,
+                _ => Rules::Osaka,
+            },
+            chain_id: block.chain_id,
+            number: block.number,
+            timestamp: block.timestamp,
+            coinbase: block.coinbase.to_array(),
+            gas_limit: block.gas_limit,
+            base_fee: Word::from_bytes(&block.base_fee.to_array()),
+            blob_base_fee: Word::from_bytes(&block.blob_base_fee.to_array()),
+            random: Word::from_bytes(&block.random.to_array()),
+        };
+        let mut m = Machine::new(&e, world, block);
+        let r = m.transact(s.into_transaction(from))?;
+        let mut missing = soroban_sdk::Vec::new(&e);
+        for (address, key) in m.world.missing.iter().filter(|a| !precompile::is_one(m.block.rules, &a.0)) {
+            missing.push_back((BytesN::from_array(&e, address), key.map(|k| BytesN::from_array(&e, &k.to_bytes()))));
+        }
+        Ok(Replayed {
+            receipt: receipt(&e, &m, &from, r),
+            missing,
+        })
     }
 
     pub fn account(e: Env, address: BytesN<20>) -> (BytesN<32>, u64, BytesN<32>) {
