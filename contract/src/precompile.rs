@@ -217,7 +217,7 @@ fn curve_mul(e: &Env, data: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn pairing(e: &Env, data: &[u8]) -> Option<Vec<u8>> {
-    if data.len() % 192 != 0 {
+    if !data.len().is_multiple_of(192) {
         return None;
     }
     let mut first = soroban_sdk::Vec::new(e);

@@ -14,6 +14,12 @@ soroban-sdk = { version = "30.0.0", features = ["alloc", "hazmat-crypto"] }
 soroban-sdk = { version = "30.0.0", features = ["testutils", "alloc", "hazmat-crypto"] }
 serde_json = "1"
 
+[lints.clippy]
+# Word's add, shl and the rest are named after Ethereum's instructions and wrap around, unlike Rust's operators.
+should_implement_trait = "allow"
+# Its loops walk several arrays at once.
+needless_range_loop = "allow"
+
 [profile.release]
 opt-level = "s"
 overflow-checks = true
