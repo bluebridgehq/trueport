@@ -6,7 +6,7 @@
 use crate::gas;
 use crate::machine::{Machine, Message, Rules};
 use crate::word::Word;
-use crate::world::Code;
+use crate::world::{keccak, Code};
 use alloc::vec::Vec;
 
 /// Why a contract stopped running.
@@ -215,6 +215,13 @@ fn leading_zeros(r: &mut Run) -> Next {
         return Err(Stop::Fail);
     }
     one(r, |a| Word::new(256 - a.bits() as u64))
+}
+
+fn hash(r: &mut Run) -> Next {
+    let (at, len) = r.pop_range()?;
+    r.charge(6 * gas::words(len))?;
+    let hash = keccak(r.machine.env, &r.memory[at..at + len]);
+    r.put(Word::from_bytes(&hash))
 }
 
 fn drop_top(r: &mut Run) -> Next {
@@ -430,6 +437,7 @@ const fn table() -> [Instruction; 256] {
         0x1c: shr, 3, 2, 1;
         0x1d: sar, 3, 2, 1;
         0x1e: leading_zeros, 5, 1, 1;
+        0x20: hash, 30, 2, 1;
         0x50: drop_top, 2, 1, 0;
         0x51: load, 3, 1, 1;
         0x52: store, 3, 2, 0;
