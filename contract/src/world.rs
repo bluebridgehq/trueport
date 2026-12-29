@@ -322,6 +322,30 @@ impl<'a> World<'a> {
         self.accounts[account].created = true;
     }
 
+    pub fn transient(&self, account: usize, key: Word) -> Word {
+        self.transient
+            .iter()
+            .find(|t| t.account == account && t.key == key)
+            .map_or(Word::ZERO, |t| t.value)
+    }
+
+    pub fn set_transient(&mut self, account: usize, key: Word, value: Word) {
+        let at = self
+            .transient
+            .iter()
+            .position(|t| t.account == account && t.key == key)
+            .unwrap_or_else(|| {
+                self.transient.push(Transient {
+                    account,
+                    key,
+                    value: Word::ZERO,
+                });
+                self.transient.len() - 1
+            });
+        self.journal.push(Undo::Transient(at, self.transient[at].value));
+        self.transient[at].value = value;
+    }
+
     /// Moves test ether between accounts. Returns false if the sender cannot cover it.
     pub fn transfer(&mut self, from: usize, to: usize, value: Word) -> bool {
         if value.is_zero() {
