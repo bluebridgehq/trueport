@@ -1,5 +1,6 @@
 //! Reads the signed transactions that Ethereum wallets produce (legacy, EIP-2930 and EIP-1559).
 use crate::word::Word;
+use crate::world::Address;
 use alloc::vec::Vec;
 
 struct Item<'a> {
@@ -63,4 +64,26 @@ fn items<'a>(b: &'a [u8]) -> Option<Vec<Item<'a>>> {
         all.push(i);
     }
     Some(all)
+}
+
+fn access_list(i: &Item) -> Option<Vec<(Address, Vec<Word>)>> {
+    if !i.list {
+        return None;
+    }
+    let mut out = Vec::new();
+    for entry in items(i.body)? {
+        let pair = items(entry.body)?;
+        if !entry.list || pair.len() != 2 || pair[0].list || !pair[1].list {
+            return None;
+        }
+        let mut keys = Vec::new();
+        for k in items(pair[1].body)? {
+            if k.list || k.body.len() != 32 {
+                return None;
+            }
+            keys.push(Word::from_slice(k.body));
+        }
+        out.push((pair[0].body.try_into().ok()?, keys));
+    }
+    Some(out)
 }
