@@ -9,6 +9,7 @@ use soroban_sdk::{Bytes, BytesN, Env, U256};
 
 const SECP_N: Word = Word([0xbfd25e8cd0364141, 0xbaaedce6af48a03b, 0xfffffffffffffffe, u64::MAX]);
 const SECP_P: Word = Word([0xfffffffefffffc2f, u64::MAX, u64::MAX, u64::MAX]);
+const P256_N: Word = Word([0xf3b9cac2fc632551, 0xbce6faada7179e84, u64::MAX, 0xffffffff00000000]);
 const BN_P: Word = Word([0x3c208c16d87cfd47, 0x97816a916871ca8d, 0xb85045b68181585d, 0x30644e72e131a029]);
 
 fn number(address: &Address) -> u64 {
@@ -22,7 +23,7 @@ fn number(address: &Address) -> u64 {
 pub fn is_one(rules: Rules, address: &Address) -> bool {
     let last = if rules >= Rules::Prague { 0x11 } else { 0x0a };
     let n = number(address);
-    (1..=last).contains(&n)
+    (1..=last).contains(&n) || (n == 0x100 && rules >= Rules::Osaka)
 }
 
 /// None when the address is an ordinary one. Some(None) when the helper refuses its input.
@@ -40,6 +41,7 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
         6 => 150,
         7 => 6000,
         8 => 45000 + 34000 * (data.len() as u64 / 192),
+        0x100 => 6900,
         _ => return Some(None),
     };
     if *gas < price {
@@ -55,7 +57,7 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
         6 => curve_add(e, data),
         7 => curve_mul(e, data),
         8 => pairing(e, data),
-        _ => None,
+        _ => Some(passkey(e, data)),
     })
 }
 
@@ -110,6 +112,27 @@ fn is_curve_x(x: Word) -> bool {
         .mul_mod(x, SECP_P)
         .add_mod(Word::new(7), SECP_P)
         .is_square(SECP_P)
+}
+
+/// Checks the kind of signature phones and passkeys make. Stellar has no way to ask without
+/// stopping on a bad signature, so a bad one cancels the whole transaction.
+fn passkey(e: &Env, data: &[u8]) -> Vec<u8> {
+    let (r, s) = (word(data, 32), word(data, 64));
+    let bad = |x: &Word| x.is_zero() || !x.lt(&P256_N);
+    if data.len() != 160 || bad(&r) || bad(&s) {
+        return Vec::new();
+    }
+    let other = P256_N.sub(s);
+    let low = if other.lt(&s) { other } else { s };
+    let mut signature = [0; 64];
+    signature[..32].copy_from_slice(&r.to_bytes());
+    signature[32..].copy_from_slice(&low.to_bytes());
+    let mut key = [4; 65];
+    key[1..].copy_from_slice(&data[96..160]);
+    let digest = BytesN::from_array(e, &part(data, 0));
+    e.crypto_hazmat()
+        .secp256r1_verify(&BytesN::from_array(e, &key), &digest, &BytesN::from_array(e, &signature));
+    Word::ONE.to_bytes().to_vec()
 }
 
 fn mod_power(base: Word, exponent: Word, modulus: Word) -> Word {
