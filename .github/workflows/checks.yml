@@ -29,9 +29,9 @@ jobs:
         with:
           workspaces: contract
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      # Two of the tests run the built contract, so it comes first.
+      # Two of the tests hold the built contract, so it has to be there before anything reads them.
       - run: stellar contract build
+      - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test -- --nocapture
       - uses: actions/upload-artifact@v7
         with:
