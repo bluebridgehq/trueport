@@ -122,7 +122,11 @@ $('wallet').onclick = async () => {
   }
   buttons()
 }
-for (const button of all('.picks button')) button.onclick = () => find(button.dataset.address, button)
+for (const button of all('.picks button'))
+  button.onclick = () => {
+    $('address').value = button.dataset.address
+    find(button.dataset.address, button)
+  }
 $('ask').onsubmit = (e) => {
   e.preventDefault()
   // a whole Etherscan link works too
