@@ -8,6 +8,7 @@ import { scValToNative } from '@stellar/stellar-sdk'
 import { ask, bytes, courier, hex, live, maybe, number, payer, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
 import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
+import { allowed } from './limits.mjs'
 import { another, replayState, startReplay } from './replays.mjs'
 
 const HISTORY = new URL('./.history.jsonl', import.meta.url)
@@ -18,11 +19,19 @@ const MAX_GAS = 30_000_000
 const TEST_XLM = 50n
 const GIFTS_AN_HOUR = 100
 const HOUR = 3600_000
+const REMEMBERED = 5000
 const quantity = (n) => '0x' + BigInt(n).toString(16)
 
 const known = new Map()
 const byStellarHash = new Map()
-const remember = (t) => (known.set(t.hash, t), t.stellar && byStellarHash.set(t.stellar, t.hash))
+function remember(t) {
+  known.set(t.hash, t)
+  if (t.stellar) byStellarHash.set(t.stellar, t.hash)
+  if (known.size <= REMEMBERED) return
+  const [[oldest, { stellar }]] = known
+  known.delete(oldest)
+  byStellarHash.delete(stellar)
+}
 if (existsSync(HISTORY)) for (const l of readFileSync(HISTORY, 'utf8').split('\n').filter(Boolean)) remember(JSON.parse(l))
 
 const problem = (message, code = -32000, data) => Object.assign(new Error(message), { rpc: code, data })
@@ -291,10 +300,11 @@ const METHODS = {
   verbatim_attempt: attempt,
 }
 
-export async function answer(q) {
+export async function answer(q, visitor) {
   const head = { jsonrpc: '2.0', id: q?.id ?? null }
   try {
     if (!Object.hasOwn(METHODS, q?.method)) throw problem(`the method ${q?.method} is not supported`, -32601)
+    if (!allowed(visitor, q.method)) throw problem('That is a lot at once. Please wait a minute and try again', -32005)
     return { ...head, result: await METHODS[q.method](q.params ?? []) }
   } catch (e) {
     const { rpc: code = -32000, data } = e
