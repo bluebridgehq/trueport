@@ -5,3 +5,5 @@ test_snapshots/
 .env
 .env.*
 .DS_Store
+.account
+bridge/.history.jsonl

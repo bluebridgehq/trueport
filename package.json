@@ -1,0 +1,19 @@
+{
+  "name": "verbatim",
+  "description": "Runs Ethereum apps on Stellar without changing them",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "bridge": "node bridge/server.mjs",
+    "replay": "node tools/replay.mjs",
+    "swap": "node tools/uniswap.mjs swap"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "ethers": "^6.18.0"
+  }
+}
