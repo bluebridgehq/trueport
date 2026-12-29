@@ -87,3 +87,37 @@ fn access_list(i: &Item) -> Option<Vec<(Address, Vec<Word>)>> {
     }
     Some(out)
 }
+
+pub fn put_number(out: &mut Vec<u8>, n: u64) {
+    let b = n.to_be_bytes();
+    let b = &b[n.leading_zeros() as usize / 8..];
+    if b.len() == 1 && b[0] < 0x80 {
+        out.push(b[0]);
+    } else {
+        out.push(0x80 + b.len() as u8);
+        out.extend_from_slice(b);
+    }
+}
+
+fn put_length(out: &mut Vec<u8>, base: u8, len: usize) {
+    if len < 56 {
+        out.push(base + len as u8);
+    } else {
+        let b = (len as u32).to_be_bytes();
+        let b = &b[(len as u32).leading_zeros() as usize / 8..];
+        out.push(base + 55 + b.len() as u8);
+        out.extend_from_slice(b);
+    }
+}
+
+fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
+    if b.len() != 1 || b[0] >= 0x80 {
+        put_length(out, 0x80, b.len());
+    }
+    out.extend_from_slice(b);
+}
+
+fn put_list(out: &mut Vec<u8>, body: &[u8]) {
+    put_length(out, 0xc0, body.len());
+    out.extend_from_slice(body);
+}
