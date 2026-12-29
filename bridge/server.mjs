@@ -4,12 +4,14 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
+import { checkPrice } from '../tools/price.mjs'
 import { live } from '../tools/stellar.mjs'
 import { answer } from './methods.mjs'
 
 const PORT = Number(process.env.PORT ?? 8790)
 const HOST = process.env.HOST ?? '127.0.0.1'
 const LONGEST = 1_000_000
+const PRICE_EVERY = 5 * 60_000
 const zip = promisify(gzip)
 const ELSEWHERE = { 'deployment.json': '../deployment.json', 'ethers.mjs': '../node_modules/ethers/dist/ethers.min.js' }
 const TYPES = {
@@ -77,3 +79,7 @@ http
     }
   })
   .listen(PORT, HOST, () => console.log(`Open http://localhost:${PORT}\nContract ${live.contract} on Stellar's test network`))
+
+// The real price of XLM moves even when nobody swaps.
+checkPrice()
+setInterval(checkPrice, PRICE_EVERY)

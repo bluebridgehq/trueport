@@ -1,11 +1,13 @@
 // The original Uniswap V2, on Stellar.
 //   node tools/uniswap.mjs setup         creates it from the transactions that created it on Ethereum
 //   node tools/uniswap.mjs swap [XLM]    trades XLM for Stellar USDC through it
+//   node tools/uniswap.mjs price         brings the pool back to the real price
 import { formatUnits, parseEther } from 'ethers'
 import { Asset, Networks, Operation } from '@stellar/stellar-sdk'
-import { ORIGINAL, USDC, XLM_PRICE, app, read, sameCode, soon } from './app.mjs'
+import { ORIGINAL, USDC, XLM_PRICE, act, app, read, sameCode, soon } from './app.mjs'
 import { ask as ethereum } from './ethereum.mjs'
-import { ask, bytes, classic, explorer, hex, live, maybe, number, payer, record, send, server, who, word } from './stellar.mjs'
+import { keepPrice } from './price.mjs'
+import { ask, bytes, classic, explorer, hex, live, number, payer, record, send, server, who } from './stellar.mjs'
 
 const PRICES = 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63'
 const POOL_XLM = 2000
@@ -14,13 +16,12 @@ const key = await payer()
 const mine = hex(await ask('address_of', who(key.publicKey())))
 const short = (n, unit = 7) => Number(formatUnits(n, unit)).toLocaleString('en', { maximumFractionDigits: 4 })
 
-async function act(what, to, value, data) {
-  const r = await send('call', who(key.publicKey()), maybe(to), word(value), bytes(data))
-  if (!r.value.ok) throw new Error(`${what}: refused by the Ethereum contract (${hex(r.value.output)})`)
+async function tell(what, ...call) {
+  const r = await act(send, key, what, ...call)
   console.log(`${what}\n   ${explorer(r.hash)}  (${(r.cpu / 4e6).toFixed(1)}% of Stellar's limit, ${r.fee.toFixed(4)} XLM)`)
   return r
 }
-const use = (what, to, value, name, ...args) => act(what, to, value, app.encodeFunctionData(name, args))
+const use = (what, to, value, name, ...args) => tell(what, to, value, app.encodeFunctionData(name, args))
 
 // Some of the free nodes do not keep old transactions, so an empty answer is worth another try.
 async function original(tx) {
@@ -35,7 +36,7 @@ async function original(tx) {
 async function create(name, change = (input) => input) {
   const { tx } = ORIGINAL[name]
   const { input } = await original(tx)
-  const r = await act(`Created ${name} from Ethereum transaction ${tx.slice(0, 10)}…`, null, 0, change(input))
+  const r = await tell(`Created ${name} from Ethereum transaction ${tx.slice(0, 10)}…`, null, 0, change(input))
   return { address: hex(r.value.created), tx: r.hash }
 }
 
@@ -101,4 +102,5 @@ async function swap(xlm = '10') {
 const [command, amount] = process.argv.slice(2)
 if (command === 'setup') await setup()
 else if (command === 'swap') await swap(amount)
-else console.log('Use: node tools/uniswap.mjs setup, or: node tools/uniswap.mjs swap 10')
+else if (command === 'price') console.log((await keepPrice()) ?? 'The pool already has the real price')
+else console.log('Use: node tools/uniswap.mjs setup, or swap 10, or price')

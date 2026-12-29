@@ -235,6 +235,14 @@ const lines = (...numbers) => numbers.map((n) => line(helper(n)))
 const workers = lines(1, 2, 3, 4)
 const couriers = lines(5, 6, 7, 8)
 
+/// An account of its own for keeping the pool at the real price, so nobody waits for that.
+export const keeper = helper(9)
+export const keep = (
+  (join) =>
+  (fn, ...args) =>
+    join(call(fn, args))
+)(line(keeper))
+
 /// The same as `send`, from whichever extra account is least busy.
 export const work = (fn, ...args) => workers.reduce((a, b) => (b.waiting < a.waiting ? b : a))(call(fn, args))
 /// Delivers what an Ethereum address signed. One address always gets the same account, so its transactions stay in order.

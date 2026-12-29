@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { Transaction, getAddress, keccak256 } from 'ethers'
 import { scValToNative } from '@stellar/stellar-sdk'
 import { ask, bytes, courier, hex, live, maybe, number, payer, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
+import { checkPrice } from '../tools/price.mjs'
 import { another, replayState, startReplay } from './replays.mjs'
 
 const HISTORY = new URL('./.history.jsonl', import.meta.url)
@@ -148,6 +149,7 @@ async function accept([raw]) {
       remember(done)
       appendFileSync(HISTORY, JSON.stringify(done) + '\n')
       console.log(`${hash} from ${done.signer} ${done.ok ? 'done' : 'reverted'} on Stellar ${done.stellar}`)
+      if (done.to === live.uniswap.router) checkPrice()
     },
     (e) => {
       known.set(hash, { ...t, waiting: false, failed: e.message })

@@ -2,7 +2,7 @@
 import { Interface } from 'ethers'
 import { Asset, xdr } from '@stellar/stellar-sdk'
 import { ask as ethereum } from './ethereum.mjs'
-import { ask, bytes, hex, maybe, word } from './stellar.mjs'
+import { ask, bytes, hex, maybe, who, word } from './stellar.mjs'
 
 /// The transaction that created each contract on Ethereum, and its address there.
 export const ORIGINAL = {
@@ -16,9 +16,11 @@ export const app = new Interface([
   'function balanceOf(address) view returns (uint256)',
   'function approve(address, uint256) returns (bool)',
   'function latestRoundData() view returns (uint80, int256 answer, uint256, uint256, uint80)',
+  'function getReserves() view returns (uint112, uint112, uint32)',
   'function getAmountsOut(uint256, address[]) view returns (uint256[] amounts)',
   'function addLiquidityETH(address, uint256, uint256, uint256, address, uint256) payable returns (uint256, uint256, uint256)',
   'function swapExactETHForTokens(uint256, address[], address, uint256) payable returns (uint256[] amounts)',
+  'function swapExactTokensForETH(uint256, uint256, address[], address, uint256) returns (uint256[] amounts)',
   'function withdraw(string, uint256)',
 ])
 
@@ -35,6 +37,13 @@ export async function read(to, name, ...args) {
   const r = await ask('view', bytes(NOBODY), maybe(to), word(0), bytes(app.encodeFunctionData(name, args)))
   if (!r.ok) throw new Error(`${name} was refused by the Ethereum contract`)
   return app.decodeFunctionResult(name, hex(r.output))
+}
+
+/// Calls a contract as the Ethereum address that belongs to a Stellar account.
+export async function act(send, key, what, to, value, data) {
+  const r = await send('call', who(key.publicKey()), maybe(to), word(value), bytes(data))
+  if (!r.value.ok) throw new Error(`${what}: refused by the Ethereum contract (${hex(r.value.output)})`)
+  return r
 }
 
 /// Checks that a contract holds the same code on both networks, and returns its size. The router also carries
