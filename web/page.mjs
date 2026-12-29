@@ -18,7 +18,8 @@ const state = {
   over: false, // the shop has crossed to Stellar
   xlm: 0,
   usdc: 0,
-  amount: 10,
+  back: false, // swapping USDC for XLM
+  amount: 10, // what is being paid, in the coin it is paid in
   ready: false, // there is money on the table
   trade: null,
   replay: 'idle', // idle, running, answered or problem
@@ -178,25 +179,52 @@ let pool = null
 let busy = false
 let topUp = true // false once the free money for this hour is gone
 
+const xlm = (n) => `${money(n, n % 1 ? 2 : 0)} XLM`
+const usdc = (n) => `${money(n, n ? 4 : 0)} USDC`
+const slide = { there: 10, back: 100 } // XLM one way, and a share of the person's USDC the other way
+const SLIDES = {
+  there: { min: 1, max: 50, step: 1, says: 'How much XLM to swap' },
+  back: { min: 10, max: 100, step: 10, says: 'How much of your USDC to swap' },
+}
+const way = () => (state.back ? 'back' : 'there')
+
 /// Uniswap's own sum, so the answer follows the slider without asking each time.
-function quote(xlm) {
-  const [a, b] = pool
-  const paid = xlm * 997
+function quote(amount) {
+  const [a, b] = state.back ? [...pool].reverse() : pool
+  const paid = amount * 997
   return Math.floor(((paid * b) / (a * 1000 + paid)) * 1e7) / 1e7
 }
-const short = () => state.amount > state.xlm
+/// What the slider stands for. All of it means all of it, down to the last digit. Before they connect, 1 USDC is the example.
+function amount() {
+  if (!state.back) return slide.there
+  const held = chain.me ? state.usdc : 1
+  return slide.back === 100 ? held : Math.floor(held * slide.back * 100) / 1e4
+}
+const short = () => (state.back ? !state.amount : state.amount > state.xlm)
 function priced() {
-  write($('pay'), `${state.amount} XLM`)
-  write($('get'), pool ? `${money(quote(state.amount), 4)} USDC` : 'USDC')
+  const [gives, gets] = state.back ? [usdc, xlm] : [xlm, usdc]
+  if (state.amount !== amount()) change({ amount: amount() })
+  write($('pay'), gives(state.amount))
+  write($('get'), pool ? gets(quote(state.amount)) : state.back ? 'XLM' : 'USDC')
+}
+function turnRound(back) {
+  change({ back, trade: null })
+  press($('there'), !back)
+  press($('back'), back)
+  const { says, ...limits } = SLIDES[way()]
+  Object.assign($('amount'), limits)
+  $('amount').value = slide[way()]
+  write($('slide-says'), says)
 }
 function shop() {
   priced()
   const { me, temporary } = chain
-  if (!busy) write($('next'), !me ? 'Connect MetaMask' : short() && topUp ? `Get ${FREE} free test XLM` : `Swap ${state.amount} XLM`)
-  $('next').disabled = busy || !!(me && short() && !topUp)
-  $('other').disabled = busy
+  const wanting = state.back ? 'Swap some XLM first' : topUp ? `Get ${FREE} free test XLM` : `Swap ${xlm(state.amount)}`
+  if (!busy) write($('next'), !me ? 'Connect MetaMask' : short() ? wanting : `Swap ${$('pay').textContent}`)
+  $('next').disabled = busy || !!(me && short() && !state.back && !topUp)
+  for (const id of ['other', 'there', 'back', 'amount']) $(id).disabled = busy
   write($('other'), !me ? 'No MetaMask? Use a temporary wallet' : temporary ? 'Use MetaMask instead' : 'Use another account')
-  write($('holds'), state.ready ? `You: ${money(state.xlm, state.xlm % 1 ? 2 : 0)} XLM and ${money(state.usdc, 2)} USDC` : 'You')
+  write($('holds'), state.ready ? `You: ${xlm(state.xlm)} and ${money(state.usdc, state.usdc ? 2 : 0)} USDC` : 'You')
 }
 function say(text, stellar) {
   write($('swap-says'), text)
@@ -248,17 +276,18 @@ const getMoney = () =>
     say(chain.temporary ? 'It arrived. Pick an amount and swap.' : 'It arrived. MetaMask will ask you to approve the swap.')
   })
 const swap = () => {
-  const { amount, usdc } = state
-  return during(`Swapping ${amount} XLM`, async () => {
-    const stellar = await chain.swap(amount, say)
+  const { amount, back, ...before } = state
+  const [paid, got] = back ? ['usdc', 'xlm'] : ['xlm', 'usdc']
+  return during(`Swapping ${$('pay').textContent}`, async () => {
+    const stellar = await chain.swap(amount, back, say)
     await count()
-    const got = state.usdc - usdc
+    const trade = { back, [paid]: amount, [got]: state[got] - before[got] }
     building?.begin('swapped')
-    change({ trade: { xlm: amount, usdc: got } })
-    say(`Done. You got ${money(got, 4)} USDC, on Stellar.`, stellar)
+    change({ trade })
+    say(`Done. You got ${back ? xlm(trade.xlm) : usdc(trade.usdc)}, on Stellar.`, stellar)
   })
 }
-$('next').onclick = () => (!chain.me ? connect() : short() ? getMoney() : swap())
+$('next').onclick = () => (!chain.me ? connect() : !short() ? swap() : state.back ? $('there').click() : getMoney())
 $('other').onclick = () => {
   if (chain.me) return connect()
   return during('Making a wallet', async () => {
@@ -269,9 +298,17 @@ $('other').onclick = () => {
   })
 }
 $('amount').oninput = (e) => {
-  change({ amount: Number(e.target.value) })
+  slide[way()] = Number(e.target.value)
   shop()
 }
+for (const id of ['there', 'back'])
+  $(id).onclick = () => {
+    if (id === way()) return
+    turnRound(id === 'back')
+    shop()
+    if (!chain.me) say('MetaMask will ask to connect, and to add the network.')
+    else say(state.back && short() ? "You don't have any USDC yet." : 'Pick an amount and swap.')
+  }
 
 // Replays.
 const NUMBERS = 'no one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(

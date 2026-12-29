@@ -7,7 +7,15 @@ const NETWORK = {
   rpcUrls: [RPC],
   nativeCurrency: { name: 'XLM', symbol: 'XLM', decimals: 18 },
 }
-const CALLS = { balanceOf: '0x70a08231', getReserves: '0x0902f1ac', getAmountsOut: '0xd06ca61f', swapExactETHForTokens: '0x7ff36ab5' }
+const CALLS = {
+  balanceOf: '0x70a08231',
+  allowance: '0xdd62ed3e',
+  approve: '0x095ea7b3',
+  getReserves: '0x0902f1ac',
+  getAmountsOut: '0xd06ca61f',
+  swapExactETHForTokens: '0x7ff36ab5',
+  swapExactTokensForETH: '0x18cbafe5',
+}
 
 export const live = await fetch('/deployment.json').then((r) => r.json())
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -18,8 +26,12 @@ const words = (h) =>
     .slice(2)
     .match(/.{64}/g)
     .map((w) => BigInt('0x' + w))
-const path = () => word(2) + word(live.uniswap.weth) + word(live.usdc.ethereum)
-const wei = (xlm) => BigInt(Math.round(xlm * 1e7)) * 10n ** 11n
+const path = (back) => {
+  const coins = [word(live.uniswap.weth), word(live.usdc.ethereum)]
+  return word(2) + (back ? coins.reverse() : coins).join('')
+}
+const stroops = (n) => BigInt(Math.round(n * 1e7))
+const wei = (xlm) => stroops(xlm) * 10n ** 11n
 
 export async function rpc(method, params = []) {
   const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
@@ -103,22 +115,14 @@ export async function balances() {
 
 export const getTestMoney = () => rpc('verbatim_testMoney', [me])
 
-/// Swaps XLM for USDC through the original Uniswap router. Resolves to the Stellar transaction that did it.
-export async function swap(xlm, tell) {
-  const [account] = await provider.request({ method: 'eth_accounts' })
-  if (!same(account, me)) me = account ?? (await choose())
-  await onNetwork()
-  const offered = (await read(live.uniswap.router, CALLS.getAmountsOut + word(wei(xlm)) + word(64) + path())).at(-1)
-  const until = Math.floor(Date.now() / 1000) + 1200
-  const data = CALLS.swapExactETHForTokens + word((offered * 98n) / 100n) + word(128) + word(me) + word(until) + path()
-  const transaction = { from: me, to: live.uniswap.router, value: '0x' + wei(xlm).toString(16), data }
-  const send = () => provider.request({ method: 'eth_sendTransaction', params: [transaction] })
-  tell(temporary ? 'Signing it.' : 'Waiting for you in MetaMask.')
+/// Has the wallet sign and send what `make` gives, and waits. Resolves to the Stellar transaction that did it.
+async function sign(make, tell) {
+  const send = () => provider.request({ method: 'eth_sendTransaction', params: [{ from: me, ...make() }] })
   const hash = await send().catch(async (e) => {
     // MetaMask sometimes forgets which account it allowed.
     if (e?.code !== 4100) throw e
     tell('MetaMask needs you to pick the account again.')
-    transaction.from = me = await choose()
+    me = await choose()
     return send()
   })
   tell('Signed. Stellar is checking it, which takes a few seconds.')
@@ -133,6 +137,32 @@ export async function swap(xlm, tell) {
     await sleep(1000)
   }
   throw new Error('Stellar has not answered yet. Your balance will show it when it does.')
+}
+
+/// Swaps through the original Uniswap router: XLM for USDC, or USDC for XLM when `back` is set.
+export async function swap(amount, back, tell) {
+  const [account] = await provider.request({ method: 'eth_accounts' })
+  if (!same(account, me)) me = account ?? (await choose())
+  await onNetwork()
+  const { router } = live.uniswap
+  const given = back ? stroops(amount) : wei(amount)
+  // Uniswap may only take a token its owner allowed it to, so the first swap back needs two signatures.
+  const [allowed] = back ? await read(live.usdc.ethereum, CALLS.allowance + word(me) + word(router)) : [given]
+  if (allowed < given) {
+    tell(temporary ? 'Letting Uniswap take your USDC.' : 'MetaMask will ask twice. First, let Uniswap take your USDC.')
+    await sign(() => ({ to: live.usdc.ethereum, data: CALLS.approve + word(router) + word(given) }), tell)
+  }
+  const offered = (await read(router, CALLS.getAmountsOut + word(given) + word(64) + path(back))).at(-1)
+  const least = word((offered * 98n) / 100n)
+  const until = word(Math.floor(Date.now() / 1000) + 1200)
+  tell(temporary ? 'Signing it.' : allowed < given ? 'Now approve the swap in MetaMask.' : 'Waiting for you in MetaMask.')
+  return sign(
+    () =>
+      back
+        ? { to: router, data: CALLS.swapExactTokensForETH + word(given) + least + word(160) + word(me) + until + path(back) }
+        : { to: router, value: '0x' + given.toString(16), data: CALLS.swapExactETHForTokens + least + word(128) + word(me) + until + path(back) },
+    tell,
+  )
 }
 
 /// Turns an error into something a person can act on.

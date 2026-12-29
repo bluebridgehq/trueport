@@ -192,7 +192,8 @@ export class Building extends Painter {
     if (up > 0.02) this.shop(x, 0, z, 0.92 * up)
   }
   // The pool is behind, and what the person holds is in front.
-  money(name, { held, out, flying, dollars, coming, t }) {
+  // `piles` is how many coins of XLM and of USDC they hold now. `gives` says which of the two they pay with.
+  money(name, { piles, gives = 0, out, going, coming, t }) {
     const thin = 0.085,
       start = name === 'money' ? 'story' : name
     const stack = (x, z, count, colour, size) => {
@@ -219,22 +220,29 @@ export class Building extends Painter {
       from[1] + (to[1] - from[1]) * k + Math.sin(k * Math.PI) * 2.3,
       from[2] + (to[2] - from[2]) * smooth(k),
     ]
-    for (let i = 0; i < held; i++) {
-      const up = this.ease('coin' + i, i >= held - out && t >= 1 ? 1 : 0, 12),
-        p = spot(i, 0)
-      this.put('puck', p[0], p[1] + up * 0.35, p[2], size, half, size, 0.02, i % 2 ? SUN : '#ffd658', 0, up * 0.35)
-    }
-    if (t < 1)
-      for (let i = 0; i < flying; i++) {
-        const k = clamp(t * 2.4 - (i / flying) * 0.9),
-          p = fly(spot(held + i, 0), [-3.3, 2.6, -2.6], k)
-        if (k < 1) this.put('puck', ...p, size, half, size, 0.02, i % 2 ? SUN : '#ffd658', 0, 0.3)
+    const tints = [
+        [SUN, '#ffd658'],
+        [BLUE, '#8893f5'],
+      ],
+      inPool = [
+        [-3.3, 2.6, -2.6],
+        [-0.9, 2.6, -2.6],
+      ],
+      coin = (side, i, [x, y, z], glow = 0) => this.put('puck', x, y, z, size, half, size, 0.02, tints[side][(i + 1) % 2], 0, glow)
+    piles.forEach((count, side) => {
+      for (let i = 0; i < count; i++) {
+        const up = this.ease(`${name}${side}-${i}`, side === gives && i >= count - out && t >= 1 ? 1 : 0, 12),
+          fresh = side === gives ? -1 : i - (count - coming),
+          k = fresh >= 0 ? clamp(t * 2.4 - 1.1 - (fresh / coming) * 0.3) : 1,
+          [x, y, z] = fly(inPool[side], spot(i, side), k)
+        if (k > 0) coin(side, i, [x, y + up * 0.35, z], up * 0.35)
       }
-    for (let i = 0; i < dollars; i++) {
-      const fresh = i - (dollars - coming),
-        k = fresh >= 0 ? clamp(t * 2.4 - 1.1 - (fresh / Math.max(1, coming)) * 0.3) : 1
-      if (k > 0) this.put('puck', ...fly([-0.9, 2.6, -2.6], spot(i, 1), k), size, half, size, 0.02, i % 2 ? BLUE : '#8893f5')
-    }
+    })
+    if (t < 1)
+      for (let i = 0; i < going; i++) {
+        const k = clamp(t * 2.4 - (i / going) * 0.9)
+        if (k < 1) coin(gives, i, fly(spot(piles[gives] + i, gives), inPool[gives], k), 0.3)
+      }
   }
   // Two answers side by side, and an equals sign that lights when every line is the same.
   match(name, { run, blank, wrong, busy }) {
@@ -459,7 +467,7 @@ export class Building extends Painter {
     const scenes = {
       check: () => this.check(),
       app: () => this.app(),
-      money: () => this.money('money', { held: 0, out: 0, flying: 10, dollars: 10, coming: 10, t: this.since('money', 2.4, 0.7) }),
+      money: () => this.money('money', { piles: [0, 10], out: 0, going: 10, coming: 10, t: this.since('money', 2.4, 0.7) }),
       match: () => this.match('match', { run: 0 }),
     }
     const made = NAMES.map(
@@ -558,14 +566,16 @@ export class Building extends Painter {
     extra('move', 5, () => this.move())
     // Coins on the table stop at 50 of each, however much the person has.
     extra('try', 6, () => {
-      const { trade } = s
+      const { trade, back } = s,
+        coins = ({ xlm, usdc }) => [xlm, usdc * 10].map((n) => Math.min(50, Math.round(n))),
+        moved = trade ? coins(trade) : [0, 0]
       this.shell(0)
       this.money('try', {
-        held: Math.min(50, Math.round(s.xlm)),
-        out: s.ready ? s.amount : 0,
-        flying: trade ? trade.xlm : 0,
-        dollars: Math.min(50, Math.round(s.usdc * 10)),
-        coming: trade ? Math.min(50, Math.round(trade.usdc * 10)) : 0,
+        piles: coins(s),
+        gives: Number(back),
+        out: s.ready ? Math.round(back ? s.amount * 10 : s.amount) : 0,
+        going: moved[Number(back)],
+        coming: moved[Number(!back)],
         t: trade ? this.since('swapped', 1.7) : 1,
       })
     })
