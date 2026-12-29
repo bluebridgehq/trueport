@@ -134,6 +134,33 @@ impl Word {
         }
     }
 
+    pub fn mul(self, o: Word) -> Word {
+        match (self.small(), o.small()) {
+            (Some(a), Some(b)) => {
+                let t = a as u128 * b as u128;
+                Word([t as u64, (t >> 64) as u64, 0, 0])
+            }
+            _ => self.mul_long(o),
+        }
+    }
+
+    #[inline(never)]
+    fn mul_long(self, o: Word) -> Word {
+        let mut r = [0u64; 4];
+        for i in 0..4 {
+            if self.0[i] == 0 {
+                continue;
+            }
+            let mut carry = 0u128;
+            for j in 0..4 - i {
+                let t = self.0[i] as u128 * o.0[j] as u128 + r[i + j] as u128 + carry;
+                r[i + j] = t as u64;
+                carry = t >> 64;
+            }
+        }
+        Word(r)
+    }
+
     pub fn neg(self) -> Word {
         Word::ZERO.sub(self)
     }
