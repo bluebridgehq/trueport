@@ -1,6 +1,6 @@
 //! Reads the signed transactions that Ethereum wallets produce (legacy, EIP-2930 and EIP-1559).
 use crate::word::Word;
-use crate::world::{keccak, Address};
+use crate::world::{keccak, Address, Log};
 use alloc::vec::Vec;
 use soroban_sdk::{Bytes, BytesN, Env};
 
@@ -138,6 +138,25 @@ fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
 fn put_list(out: &mut Vec<u8>, body: &[u8]) {
     put_length(out, 0xc0, body.len());
     out.extend_from_slice(body);
+}
+
+/// Events in Ethereum's own encoding, so their hash can be compared with Ethereum's.
+pub fn encode_logs(logs: &[Log]) -> Vec<u8> {
+    let mut all = Vec::new();
+    for l in logs {
+        let mut topics = Vec::new();
+        for t in &l.topics {
+            put_bytes(&mut topics, &t.to_bytes());
+        }
+        let mut one = Vec::new();
+        put_bytes(&mut one, &l.address);
+        put_list(&mut one, &topics);
+        put_bytes(&mut one, &l.data);
+        put_list(&mut all, &one);
+    }
+    let mut out = Vec::new();
+    put_list(&mut out, &all);
+    out
 }
 
 impl SignedTx {
