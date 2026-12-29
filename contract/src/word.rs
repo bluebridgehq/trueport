@@ -165,6 +165,14 @@ impl Word {
         Word::ZERO.sub(self)
     }
 
+    fn abs(self) -> Word {
+        if self.is_negative() {
+            self.neg()
+        } else {
+            self
+        }
+    }
+
     /// Dividing by zero gives zero, as Ethereum defines it.
     pub fn div_rem(self, o: Word) -> (Word, Word) {
         match (self.small(), o.small()) {
@@ -184,6 +192,24 @@ impl Word {
         }
         let n = self.0;
         divide(&[n[0], n[1], n[2], n[3], 0, 0, 0, 0], o)
+    }
+
+    pub fn sdiv(self, o: Word) -> Word {
+        let q = self.abs().div_rem(o.abs()).0;
+        if self.is_negative() != o.is_negative() {
+            q.neg()
+        } else {
+            q
+        }
+    }
+
+    pub fn srem(self, o: Word) -> Word {
+        let r = self.abs().div_rem(o.abs()).1;
+        if self.is_negative() {
+            r.neg()
+        } else {
+            r
+        }
     }
 
     pub fn shl(self, n: u32) -> Word {
