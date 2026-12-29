@@ -274,7 +274,8 @@ export class Painter {
     }
   }
 
-  // Each pass is a group of shapes, a square of the shadow map, and the place on the screen it is seen at.
+  // Each pass is a group of shapes, a square of the shadow map, and the place on the screen it is seen at. That place
+  // may have an edge above and below which nothing is drawn.
   paint(passes, W, H) {
     const { gl, canvas } = this,
       w = canvas.width,
@@ -315,6 +316,12 @@ export class Painter {
     let tile = 0
     for (const p of passes) {
       if (p.tile >= 0) tile = p.tile
+      const { edge } = p.at
+      if (edge) {
+        const [top, bottom] = edge.map((y) => Math.round((1 - y / H) * h))
+        gl.enable(gl.SCISSOR_TEST)
+        gl.scissor(0, bottom, w, top - bottom)
+      } else gl.disable(gl.SCISSOR_TEST)
       const c = tile % COLS,
         r = Math.floor(tile / COLS),
         e = 3 / SIDE

@@ -611,6 +611,12 @@ export class Building extends Painter {
     }
     const pile = (gap) => NAMES.map((n, i) => (3 - i) * (STOREY + gap))
     const base = (tower.seen || build.seen) && this.group(() => this.base())
+    // This one is taller than its section, which is all it may be drawn in.
+    if (build.seen) {
+      const c = canvas.getBoundingClientRect(),
+        r = this.rooms.build.closest('section').getBoundingClientRect()
+      build.edge = [r.top, r.bottom].map((y) => clamp(((y - c.top) / c.height) * H, 0, H))
+    }
     if (tower.seen) {
       const m = (tower.m = angle('tower')),
         { open } = this,
@@ -649,7 +655,9 @@ export class Building extends Painter {
         g: this.group(() => {
           this.capsule(y)
           lifts.forEach((l, i) => {
-            if (solo ? i === s.step : i >= s.step) this.rails(l, i && i > s.step ? lifts[i - 1] - 0.76 : l + reach + 8)
+            // They end in the tube on the roof. Further down, the roof is off and they go on up.
+            const top = i > s.step ? lifts[i - 1] - 0.76 : i ? l + reach + 8 : l + WALL + 0.3
+            if (solo ? i === s.step : i >= s.step) this.rails(l, top)
           })
           if (!s.step) this.chute(lifts[0] + WALL + 1)
         }),
