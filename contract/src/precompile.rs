@@ -4,10 +4,12 @@ use crate::machine::Rules;
 use crate::word::Word;
 use crate::world::{keccak, Address};
 use alloc::{vec, vec::Vec};
-use soroban_sdk::{Bytes, BytesN, Env};
+use soroban_sdk::crypto::bn254::{Bn254Fr, Bn254G1Affine, Bn254G2Affine};
+use soroban_sdk::{Bytes, BytesN, Env, U256};
 
 const SECP_N: Word = Word([0xbfd25e8cd0364141, 0xbaaedce6af48a03b, 0xfffffffffffffffe, u64::MAX]);
 const SECP_P: Word = Word([0xfffffffefffffc2f, u64::MAX, u64::MAX, u64::MAX]);
+const BN_P: Word = Word([0x3c208c16d87cfd47, 0x97816a916871ca8d, 0xb85045b68181585d, 0x30644e72e131a029]);
 
 fn number(address: &Address) -> u64 {
     if address[..18] == [0; 18] {
@@ -35,6 +37,9 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
         3 => 600 + 120 * words,
         4 => 15 + 3 * words,
         5 => power_price(rules, data)?,
+        6 => 150,
+        7 => 6000,
+        8 => 45000 + 34000 * (data.len() as u64 / 192),
         _ => return Some(None),
     };
     if *gas < price {
@@ -47,6 +52,9 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
         3 => Some(ripemd160(data)),
         4 => Some(data.to_vec()),
         5 => power(data),
+        6 => curve_add(e, data),
+        7 => curve_mul(e, data),
+        8 => pairing(e, data),
         _ => None,
     })
 }
@@ -155,6 +163,54 @@ fn power(data: &[u8]) -> Option<Vec<u8>> {
         mod_power(short(data, 96, base), short(data, 96 + base, exponent), m)
     };
     Some(r.to_bytes()[32 - modulus..].to_vec())
+}
+
+fn point(e: &Env, data: &[u8], at: usize) -> Option<Bn254G1Affine> {
+    let (x, y) = (word(data, at), word(data, at + 32));
+    if !x.lt(&BN_P) || !y.lt(&BN_P) {
+        return None;
+    }
+    if !(x.is_zero() && y.is_zero()) {
+        let right = x.mul_mod(x, BN_P).mul_mod(x, BN_P).add_mod(Word::new(3), BN_P);
+        if y.mul_mod(y, BN_P) != right {
+            return None;
+        }
+    }
+    let mut b = [0; 64];
+    b[..32].copy_from_slice(&x.to_bytes());
+    b[32..].copy_from_slice(&y.to_bytes());
+    Some(Bn254G1Affine::from_bytes(BytesN::from_array(e, &b)))
+}
+
+fn curve_add(e: &Env, data: &[u8]) -> Option<Vec<u8>> {
+    let (a, b) = (point(e, data, 0)?, point(e, data, 64)?);
+    Some(e.crypto().bn254().g1_add(&a, &b).to_bytes().to_array().to_vec())
+}
+
+fn curve_mul(e: &Env, data: &[u8]) -> Option<Vec<u8>> {
+    let a = point(e, data, 0)?;
+    let by = Bn254Fr::from_u256(U256::from_be_bytes(e, &Bytes::from_slice(e, &part(data, 64))));
+    Some(e.crypto().bn254().g1_mul(&a, &by).to_bytes().to_array().to_vec())
+}
+
+fn pairing(e: &Env, data: &[u8]) -> Option<Vec<u8>> {
+    if data.len() % 192 != 0 {
+        return None;
+    }
+    let mut first = soroban_sdk::Vec::new(e);
+    let mut second = soroban_sdk::Vec::new(e);
+    for at in (0..data.len()).step_by(192) {
+        first.push_back(point(e, data, at)?);
+        for i in 0..4 {
+            if !word(data, at + 64 + 32 * i).lt(&BN_P) {
+                return None;
+            }
+        }
+        let b: [u8; 128] = data[at + 64..at + 192].try_into().ok()?;
+        second.push_back(Bn254G2Affine::from_bytes(BytesN::from_array(e, &b)));
+    }
+    let ok = data.is_empty() || e.crypto().bn254().pairing_check(first, second);
+    Some(Word::new(ok as u64).to_bytes().to_vec())
 }
 
 fn ripemd160(data: &[u8]) -> Vec<u8> {
