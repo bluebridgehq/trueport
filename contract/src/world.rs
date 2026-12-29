@@ -269,6 +269,25 @@ impl<'a> World<'a> {
         self.add_slot(account, key, stored.map_or(Word::ZERO, |v| Word::from_bytes(&v.to_array())))
     }
 
+    /// Marks an account as used in this transaction. Returns true if it already was.
+    pub fn warm_account(&mut self, account: usize) -> bool {
+        let was = self.accounts[account].warm;
+        if !was {
+            self.accounts[account].warm = true;
+            self.journal.push(Undo::ColdAccount(account));
+        }
+        was
+    }
+
+    pub fn warm_slot(&mut self, slot: usize) -> bool {
+        let was = self.slots[slot].warm;
+        if !was {
+            self.slots[slot].warm = true;
+            self.journal.push(Undo::ColdSlot(slot));
+        }
+        was
+    }
+
     pub fn set_balance(&mut self, account: usize, value: Word) {
         let a = &mut self.accounts[account];
         self.journal.push(Undo::Balance(account, a.balance));
