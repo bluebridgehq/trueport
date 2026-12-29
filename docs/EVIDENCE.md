@@ -29,6 +29,7 @@ addresses given at creation differ, because they point at the copies on Stellar.
 | 10 XLM traded for 1.0989703 USDC by a Stellar account | `a6651b22875c84b45300a484ecd353fe825486cd70c9df526c83f1841bd43146` |
 | That USDC sent out to the ordinary Stellar account | `964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e` |
 | 10 XLM traded for 1.0412 USDC, signed with an Ethereum key in the wallet page | `64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf` |
+| 10 XLM traded for 1.021258 USDC, approved by a person in MetaMask | `d8690286e3e40991b315e423f45c9683a58d0970f394b03aa5e21a5dc7e61c68` |
 
 ## Ethereum transactions replayed
 
