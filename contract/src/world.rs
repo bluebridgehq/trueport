@@ -322,6 +322,13 @@ impl<'a> World<'a> {
         self.accounts[account].created = true;
     }
 
+    pub fn mark_destroyed(&mut self, account: usize) {
+        if !self.accounts[account].destroyed {
+            self.journal.push(Undo::Destroyed(account));
+            self.accounts[account].destroyed = true;
+        }
+    }
+
     pub fn transient(&self, account: usize, key: Word) -> Word {
         self.transient
             .iter()
@@ -387,5 +394,22 @@ impl<'a> World<'a> {
         }
         self.logs.truncate(c.logs);
         self.refund = c.refund;
+    }
+
+    /// Clears accounts that destroyed themselves in the transaction that created them.
+    pub fn finish(&mut self) {
+        for i in 0..self.accounts.len() {
+            if !self.accounts[i].destroyed {
+                continue;
+            }
+            let a = &mut self.accounts[i];
+            a.balance = Word::ZERO;
+            a.nonce = 0;
+            a.code_hash = [0; 32];
+            a.code = None;
+            for s in self.slots.iter_mut().filter(|s| s.account == i) {
+                s.value = Word::ZERO;
+            }
+        }
     }
 }
