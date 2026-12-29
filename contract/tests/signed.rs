@@ -169,7 +169,10 @@ fn the_swap_on_the_web_page_cannot_be_raised_to_99_xlm() {
     let swap = &s.cases["swap"];
     let real = tx::parse(&hex(&swap["raw"])).unwrap();
     let changed = tx::parse(&hex(&swap["changed"])).unwrap();
-    assert_eq!((real.value, changed.value), (Word::new(10).mul(ONE_ETHER), Word::new(99).mul(ONE_ETHER)));
+    assert_eq!(
+        (real.value, changed.value),
+        (Word::new(10).mul(ONE_ETHER), Word::new(99).mul(ONE_ETHER))
+    );
     assert_eq!(who(&swap["raw"]), address(&swap["signer"]));
     // The signature now points to an address nobody has the key to, and it is empty.
     assert_eq!(who(&swap["changed"]), address(&swap["changed_signer"]));
