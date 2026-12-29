@@ -1,0 +1,594 @@
+// The building on the page: four floors, the swap shop, the pool and the two answers. It only says what stands
+// where and how it moves. The page decides what is going on, through `set` and `begin`.
+import { Painter, blend, clamp } from './painter.mjs'
+
+const smooth = (x) => {
+  x = clamp(x)
+  return x * x * (3 - 2 * x)
+}
+const back = (x) => {
+  x = clamp(x) - 1
+  return 1 + 2.2 * x * x * x + 1.2 * x * x
+}
+const WHITE = '#ffffff',
+  PALE = '#e3e8fa',
+  BLUE = '#6c79ee',
+  SKY = '#b9c3ff',
+  INK = '#20245c',
+  SUN = '#ffc61a',
+  RED = '#ff5b45',
+  GREY = '#cfd6ee'
+const NAMES = ['check', 'app', 'money', 'match']
+const WALL = 4.4,
+  STOREY = 5.15,
+  LID = 17,
+  SHAFT = [3.7, -3.7],
+  PITCH = 0.54,
+  TURN = Math.PI / 4,
+  HALF = Math.SQRT1_2
+// The first 60 bytes of the Uniswap router's code. They are the coloured blocks on the second floor.
+const ROUTER = [
+  96, 128, 96, 64, 82, 96, 4, 54, 16, 97, 1, 143, 87, 96, 0, 53, 96, 224, 28, 128, 99, 136, 3, 219, 238, 17, 97, 0, 214, 87, 128, 99, 196, 90, 1, 85, 17, 97, 0,
+  127, 87, 128, 99, 232, 227, 55, 0, 17, 97, 0, 89, 87, 128, 99, 232, 227, 55, 0, 20, 97,
+]
+// A place in a room, measured along the screen: across, then towards the reader.
+const facing = (across, near) => [(across + near) * HALF, (near - across) * HALF]
+const dice = (n) => {
+  const x = Math.sin(n * 91.7 + 3.1) * 4375.5
+  return x - Math.floor(x)
+}
+
+export class Building extends Painter {
+  constructor(canvas, rooms, tags, state) {
+    super(canvas)
+    Object.assign(this, { rooms, tags, s: state })
+    this.values = {}
+    this.entered = {}
+    this.on = -1
+    this.now = 0
+    this.last = 0
+    this.pull = [0, 0]
+    this.lean = [0, 0]
+    this.over = ''
+    this.spots = {}
+    this.quiet = matchMedia('(prefers-reduced-motion: reduce)')
+    this.wake = () => {
+      if (!this.frame) this.frame = requestAnimationFrame((n) => this.draw(n))
+    }
+    this.quiet.addEventListener('change', this.wake)
+    this.watch = new ResizeObserver(this.wake)
+    this.watch.observe(canvas)
+    Object.values(rooms).forEach((r) => this.watch.observe(r))
+    this.wake()
+  }
+  get calm() {
+    return this.quiet.matches
+  }
+  set(state) {
+    this.s = state
+    this.wake()
+  }
+  // Moves a value towards its target and keeps the drawing going until it is there.
+  ease(key, target, rate = 7) {
+    const v = this.values[key]
+    if (v === undefined || this.calm) return (this.values[key] = target)
+    const next = v + (target - v) * (1 - Math.exp(-this.dt * rate))
+    if (Math.abs(target - next) < 0.0015) return (this.values[key] = target)
+    this.moving = true
+    return (this.values[key] = next)
+  }
+  // How far along something is that began at a given moment.
+  since(name, length, delay = 0) {
+    if (this.calm || this.whole) return 1
+    const start = this.entered[name]
+    if (start === undefined) return 0
+    const k = (this.now - start - delay) / length
+    if (k < 1) this.moving = true
+    return clamp(k)
+  }
+
+  // The same, for things that stand square to the reader.
+  stand(kind, across, y, near, hx, hy, hz, r, colour, glow = 0) {
+    const [x, z] = facing(across, near)
+    this.put(kind, x, y, z, hx, hy, hz, r, colour, TURN, glow)
+  }
+
+  shell(hot) {
+    const cut = blend(INK, RED, hot),
+      h = WALL / 2
+    this.put('block', 0, -0.12, 0, 5.4, 0.12, 5.4, 0.03, '#f4f6ff')
+    this.put('block', 0, -0.5, 0, 5.4, 0.26, 5.4, 0.03, cut, 0, hot)
+    this.put('block', -5.2, h, 0, 0.2, h, 5.4, 0.02, WHITE)
+    this.put('block', 0.2, h, -5.2, 5.2, h, 0.2, 0.02, WHITE)
+    this.put('block', -5.2, WALL + 0.05, 0, 0.2, 0.05, 5.4, 0.02, cut, 0, hot)
+    this.put('block', 0.2, WALL + 0.05, -5.2, 5.2, 0.05, 0.2, 0.02, cut, 0, hot)
+    this.put('block', -5.2, h, 5.42, 0.2, h + 0.1, 0.03, 0.01, cut, 0, hot)
+    this.put('block', 5.42, h, -5.2, 0.03, h + 0.1, 0.2, 0.01, cut, 0, hot)
+    const [x, z] = SHAFT
+    this.put('puck', x, 0.09, z, 0.98, 0.1, 0.98, 0.05, cut, 0, hot)
+    this.put('puck', x, 0.13, z, 0.76, 0.09, 0.76, 0.02, '#0f1236')
+  }
+  // The app: a small swap shop. The same one stands on Ethereum, on Stellar and on the second floor.
+  shop(X, Y, Z, size, paint) {
+    const parts = [
+      ['block', 0, 0.12, 0, 2.15, 0.12, 1.55, 0.06, INK],
+      ['block', 0, 1.35, -0.6, 1.75, 1.15, 0.7, 0.08, WHITE],
+      ['block', 0, 0.74, 0.72, 1.75, 0.5, 0.36, 0.08, BLUE],
+      ['block', 0, 1.32, 0.76, 1.95, 0.08, 0.52, 0.05, WHITE],
+      ['block', -1.78, 1.55, 1, 0.07, 1.35, 0.07, 0.03, INK],
+      ['block', 1.78, 1.55, 1, 0.07, 1.35, 0.07, 0.03, INK],
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => ['block', -1.74 + i * 0.58, 2.86, 0.62, 0.29, 0.13, 0.82, 0.06, i % 2 ? WHITE : BLUE]),
+      ['block', 0, 3.42, -0.35, 1.3, 0.46, 0.2, 0.1, INK],
+      ['pill', -0.5, 3.42, -0.12, 0.3, 0.3, 0.3, 0.3, SUN],
+      ['pill', 0.5, 3.42, -0.12, 0.3, 0.3, 0.3, 0.3, '#8893f5'],
+      ['puck', -0.95, 1.48, 0.8, 0.3, 0.08, 0.3, 0.03, SUN],
+      ['puck', -0.95, 1.65, 0.8, 0.3, 0.08, 0.3, 0.03, '#ffd658'],
+      ['puck', 0.95, 1.48, 0.8, 0.3, 0.08, 0.3, 0.03, BLUE],
+    ]
+    parts.forEach((part, i) => {
+      const p = paint ? paint(part, i) : part
+      if (!p) return
+      const [kind, a, y, n, hx, hy, hz, r, colour, yaw = 0] = p,
+        [x, z] = facing(a * size, n * size)
+      this.put(kind, X + x, Y + y * size, Z + z, hx * size, hy * size, hz * size, r * size, colour, TURN + yaw)
+    })
+  }
+  check() {
+    const bad = this.ease('bad', this.s.altered ? 1 : 0, 6),
+      go = smooth(this.since('check', 0.7, 0.7)),
+      pass = smooth(this.since('check', 1.3, 1.3)) * (1 - bad),
+      lift = go * (1 - bad)
+    // The gate. Its bar only goes up when the signature fits what was signed.
+    for (const side of [-1, 1]) {
+      this.stand('block', side * 2.75, 2.3, -0.2, 0.34, 2.3, 0.42, 0.1, WHITE)
+      this.stand('block', side * 2.75, 0.14, -0.2, 0.56, 0.14, 0.66, 0.06, INK)
+    }
+    this.stand('block', 0, 4.75, -0.2, 3.25, 0.26, 0.5, 0.1, INK)
+    for (let k = 0; k < 8; k++) this.stand('block', -2.1 + k * 0.6, 1.25 + lift * 2.85, -0.2, 0.3, 0.19, 0.13, 0.02, k % 2 ? WHITE : blend(SUN, RED, bad), 0.3)
+    this.stand('pill', 0, 5.32, -0.2, 0.36, 0.36, 0.36, 0.36, blend(blend(GREY, SUN, lift), RED, bad), Math.max(lift, bad))
+    // The swap, as a signed letter.
+    const near = 3.1 - pass * 4.9,
+      low = 1.62
+    this.stand('block', 0, low, near, 1.85, 1.2, 0.09, 0.07, WHITE)
+    this.stand('block', -0.55 + bad * 0.3, low + 0.62, near + 0.1, 0.85 + bad * 0.3, 0.17, 0.05, 0.04, blend(BLUE, RED, bad), bad * 0.4)
+    this.stand('block', -0.2, low + 0.12, near + 0.1, 1.2, 0.09, 0.04, 0.03, SKY)
+    this.stand('block', -0.6, low - 0.22, near + 0.1, 0.8, 0.09, 0.04, 0.03, SKY)
+    this.stand('pill', 1.1 + bad * 0.5, low - 0.55 - bad * 0.72, near + 0.12 + bad * 0.8, 0.4, 0.4, 0.4, 0.4, blend(SUN, GREY, bad))
+    const [x, z] = facing(0, near)
+    this.spots.letter = [x, low - 1.2, z]
+  }
+  app() {
+    // Real bytes of the Uniswap router. The left wall is Ethereum's, and each one is carried over to the right.
+    for (let i = 0; i < 60; i++) {
+      const r = Math.floor(i / 10),
+        c = i % 10,
+        v = ROUTER[i],
+        deep = 0.1 + (v / 255) * 0.3,
+        y = 3.86 - r * 0.62,
+        tint = v > 170 ? INK : v > 95 ? BLUE : v > 40 ? SKY : SUN
+      this.put('block', -5 + deep, y, 4.35 - c * 0.76, deep, 0.25, 0.32, 0.06, tint)
+      const k = this.since('app', 0.7, 0.35 + i * 0.022),
+        e = smooth(k),
+        far = -4.35 + c * 0.76
+      if (k <= 0) continue
+      const from = [-5 + deep, y, 4.35 - c * 0.76],
+        to = [far, y, -5 + deep],
+        out = Math.sin(k * Math.PI) * 2.6
+      this.put(
+        'block',
+        from[0] + (to[0] - from[0]) * e + out,
+        from[1] + Math.sin(k * Math.PI) * 0.8,
+        from[2] + (to[2] - from[2]) * e + out,
+        0.32,
+        0.25,
+        deep,
+        0.06,
+        tint,
+        ((1 - e) * Math.PI) / 2,
+      )
+    }
+    const [x, z] = facing(0, 1.7),
+      up = back(this.since('app', 0.6, 0.1))
+    if (up > 0.02) this.shop(x, 0, z, 0.92 * up)
+  }
+  // The pool is behind, and what the person holds is in front.
+  money(name, { held, out, flying, dollars, coming, t }) {
+    const thin = 0.085,
+      start = name === 'money' ? 'story' : name
+    const stack = (x, z, count, colour, size) => {
+      for (let i = 0; i < count; i++) this.put('puck', x, 0.4 + thin + i * thin * 2.08, z, size, thin, size, 0.03, i % 2 ? colour : blend(colour, WHITE, 0.22))
+    }
+    this.put('block', -2.1, 0.2, -2.3, 2.5, 0.2, 2, 0.12, INK)
+    for (let i = 0; i < 4; i++) {
+      stack(-3.9 + (i % 2) * 1.12, -3.2 + Math.floor(i / 2) * 1.15, i === 3 ? 9 : 11, SUN, 0.5)
+      stack(-1.45 + (i % 2) * 1.12, -3.2 + Math.floor(i / 2) * 1.15, i === 3 ? 9 : 11, BLUE, 0.5)
+    }
+    this.put('block', 0.2, 0.2, 3.1, 4.4, 0.2, 1.15, 0.12, WHITE)
+    const big = start === 'story',
+      size = big ? 0.42 : 0.31,
+      half = big ? 0.075 : 0.056,
+      high = half * 2.23
+    const spot = (i, side) =>
+      big
+        ? [(side ? 1.5 : -3) + (i >= 5 ? 1.1 : 0), 0.4 + half + (i % 5) * high, 3.1]
+        : side
+          ? [1.35 + (Math.floor(i / 10) % 5) * 0.72, 0.4 + half + (i % 10) * high, i >= 50 ? 3.5 : 2.75]
+          : [-3.7 + (Math.floor(i / 10) % 5) * 0.72, 0.4 + half + (i % 10) * high, 3.1]
+    const fly = (from, to, k) => [
+      from[0] + (to[0] - from[0]) * smooth(k),
+      from[1] + (to[1] - from[1]) * k + Math.sin(k * Math.PI) * 2.3,
+      from[2] + (to[2] - from[2]) * smooth(k),
+    ]
+    for (let i = 0; i < held; i++) {
+      const up = this.ease('coin' + i, i >= held - out && t >= 1 ? 1 : 0, 12),
+        p = spot(i, 0)
+      this.put('puck', p[0], p[1] + up * 0.35, p[2], size, half, size, 0.02, i % 2 ? SUN : '#ffd658', 0, up * 0.35)
+    }
+    if (t < 1)
+      for (let i = 0; i < flying; i++) {
+        const k = clamp(t * 2.4 - (i / flying) * 0.9),
+          p = fly(spot(held + i, 0), [-3.3, 2.6, -2.6], k)
+        if (k < 1) this.put('puck', ...p, size, half, size, 0.02, i % 2 ? SUN : '#ffd658', 0, 0.3)
+      }
+    for (let i = 0; i < dollars; i++) {
+      const fresh = i - (dollars - coming),
+        k = fresh >= 0 ? clamp(t * 2.4 - 1.1 - (fresh / Math.max(1, coming)) * 0.3) : 1
+      if (k > 0) this.put('puck', ...fly([-0.9, 2.6, -2.6], spot(i, 1), k), size, half, size, 0.02, i % 2 ? BLUE : '#8893f5')
+    }
+  }
+  // Two answers side by side, and an equals sign that lights when every line is the same.
+  match(name, { run, blank, wrong, busy }) {
+    const row = (i) => 0.45 + dice(run * 13 + i) * 0.95,
+      same = blank ? 0 : smooth(this.since(name, 0.4, 1.9)),
+      off = this.ease('wrong' + name, wrong ? 1 : 0, 8)
+    for (const [side, colour] of [
+      [-1, BLUE],
+      [1, SUN],
+    ]) {
+      this.stand('block', side * 2.75, 0.16, 0.4, 1.95, 0.16, 0.6, 0.08, INK)
+      this.stand('block', side * 2.75, 2.3, 0.4, 1.75, 2.05, 0.12, 0.08, WHITE)
+      this.stand('block', side * 2.75 - 1.15, 3.85, 0.55, 0.32, 0.2, 0.06, 0.05, colour)
+      for (let i = 0; i < 6; i++) {
+        const k = side < 0 ? 1 : blank ? 0 : smooth(this.since(name, 0.3, 0.45 + i * 0.22)),
+          w = row(i)
+        this.stand('block', side * 2.75 - 1.45 + w, 3.3 - i * 0.46, 0.54, w, 0.11, 0.05, 0.03, PALE)
+        if (k > 0.01) this.stand('block', side * 2.75 - 1.45 + w * k, 3.3 - i * 0.46, 0.57, w * k, 0.12, 0.06, 0.03, blend(colour, GREY, off))
+      }
+    }
+    // While Stellar works, a light runs down its empty page.
+    if (busy) {
+      const beat = this.calm ? 0.5 : (this.now * 0.55) % 1
+      this.stand('block', 2.75, 3.3 - beat * 2.3, 0.6, 1.45, 0.1, 0.05, 0.03, SUN, 0.8 * Math.sin(beat * Math.PI))
+      this.moving ||= !this.calm
+    }
+    for (const y of [2.62, 2.05]) this.stand('block', 0, y, 0.55, 0.52, 0.17, 0.17, 0.07, blend(blend(GREY, RED, off), SUN, same), Math.max(same, off * 0.4))
+  }
+  // Ethereum on the left, Stellar on the right, and the shop that has to get across.
+  move() {
+    const over = this.ease('over', this.s.over ? 1 : 0, 2.6),
+      gone = clamp(over * 3),
+      k = smooth((over - 0.12) / 0.88)
+    const spot = (side) => facing(side * 4.7, 0)
+    for (const [side, colour] of [
+      [-1, BLUE],
+      [1, SUN],
+    ]) {
+      const [x, z] = spot(side)
+      this.put('puck', x, -0.35, z, 3.45, 0.35, 3.45, 0.08, colour)
+      this.put('puck', x, 0.02, z, 3.2, 0.06, 3.2, 0.03, '#f4f6ff')
+    }
+    this.put('block', 0, -0.72, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+    const [lx, lz] = spot(-1),
+      [rx, rz] = spot(1)
+    this.shop(lx, 0.08, lz, 1.05)
+    // The usual way: a building site, with some of it up and the rest still on the ground.
+    if (gone < 1) {
+      const size = 1.05 * (1 - smooth(gone))
+      this.shop(rx, 0.08, rz, size, ([kind, a, y, n, hx, hy, hz, r], i) =>
+        i < 5
+          ? [kind, a, y, n, hx, i === 1 ? hy * 0.55 : hy, hz, r, GREY]
+          : [
+              kind,
+              (dice(i) - 0.5) * 4.6,
+              0.12 + Math.min(hx, hy, hz),
+              1.75 + dice(i + 40) * 0.8,
+              hx,
+              Math.min(hy, 0.13),
+              Math.min(hz, 0.4),
+              r,
+              i % 3 ? GREY : PALE,
+              (dice(i + 9) - 0.5) * 2,
+            ],
+      )
+      for (const [a, n] of [
+        [-2.3, -1.5],
+        [2.3, -1.5],
+        [-2.3, 1.2],
+        [2.3, 1.2],
+      ]) {
+        const [x, z] = facing(a * size, n * size)
+        this.put('block', rx + x, 0.08 + 2 * size, rz + z, 0.06, 2 * size, 0.06, 0.02, INK, TURN)
+      }
+      for (const y of [1.9, 3.7])
+        for (const n of [-1.5, 1.2]) {
+          const [x, z] = facing(0, n * size)
+          this.put('block', rx + x, 0.08 + y * size, rz + z, 2.5 * size, 0.05, 0.05, 0.02, INK, TURN)
+        }
+    }
+    if (k > 0) {
+      for (let i = 1; i < 12; i++) {
+        const u = i / 12,
+          [x, z] = facing(-4.7 + 9.4 * u, 0),
+          r = 0.1 * clamp(k * 14 - i)
+        if (r > 0.01) this.put('pill', x, 4.3 + Math.sin(u * Math.PI) * 1.9, z, r, r, r, r, '#8d96cf')
+      }
+      const [x, z] = facing(-4.7 + 9.4 * k, 0)
+      this.shop(x, 0.08 + Math.sin(k * Math.PI) * 4.4, z, 1.05)
+    }
+  }
+  base() {
+    this.put('block', 0, -0.55, 0, 5.9, 0.55, 5.9, 0.12, SUN)
+    this.put('block', 0, -1.25, 0, 6.4, 0.18, 6.4, 0.08, INK)
+    this.put('block', 0, -1.46, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+  }
+  chute(y) {
+    const [x, z] = SHAFT
+    this.put('puck', x, y, z, 0.86, 0.8, 0.86, 0.08, BLUE)
+    this.put('puck', x, y + 0.85, z, 1.2, 0.18, 1.2, 0.08, INK)
+    this.put('puck', x, y + 0.98, z, 0.95, 0.08, 0.95, 0.02, '#0f1236')
+  }
+  capsule(y) {
+    this.put('pill', SHAFT[0], y, SHAFT[1], 0.48, 0.82, 0.48, 0.48, RED, 0, 0.35)
+  }
+  rails(from, to) {
+    const [x, z] = SHAFT
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+    ])
+      this.put('block', x + a * 0.68, (from + to) / 2, z + b * 0.68, 0.045, (to - from) / 2, 0.045, 0.02, INK)
+  }
+  dashes(from, to) {
+    for (const [x, z] of [
+      [-5.3, 5.3],
+      [5.3, -5.3],
+    ])
+      for (let y = from; y < to - 0.3; y += 0.9) this.put('block', x, y + 0.25, z, 0.03, Math.min(0.25, (to - y) / 2), 0.03, 0.01, '#8d96cf')
+  }
+  where(name) {
+    const { canvas } = this,
+      W = canvas.clientWidth,
+      H = canvas.clientHeight,
+      c = canvas.getBoundingClientRect(),
+      r = this.rooms[name].getBoundingClientRect(),
+      zoom = c.width / W || 1
+    const left = (r.left - c.left) / zoom,
+      top = (r.top - c.top) / zoom,
+      w = r.width / zoom,
+      h = r.height / zoom,
+      cos = Math.cos(PITCH),
+      sin = Math.sin(PITCH),
+      tower = name === 'tower',
+      slim = tower && w < 460
+    let wide = 15.6,
+      up = WALL * cos + 7.6 * sin,
+      down = -0.8 * cos - 7.8 * sin - 0.1,
+      shift = 0
+    if (tower) {
+      up = (3 * (STOREY + this.open) + WALL + 3.6) * cos + sin
+      down = -2.3 * cos - 7.8 * sin - 0.1
+      wide = slim ? 17 : 15.8
+      shift = slim ? 52 : Math.min(76, w * 0.13)
+    }
+    if (name === 'build') wide = 17.8
+    if (name === 'move') {
+      wide = 16.6
+      up = 6 * cos + 1.8 * sin
+      down = -0.8 * cos - 3.6 * sin
+    }
+    const scale = Math.min((slim ? w - 104 : w) / wide, h / (up - down))
+    return { scale, x: left + w / 2 + shift, y: top + h / 2 + ((up + down) / 2) * scale, left, top, w, h, seen: r.width > 0 && top + h > -120 && top < H + 120 }
+  }
+  turned(yaw, pitch) {
+    const cy = Math.cos(yaw),
+      sy = Math.sin(yaw),
+      cx = Math.cos(pitch),
+      sx = Math.sin(pitch)
+    return [cy, -sx * sy, cx * sy, 0, cx, sx, -sy, -sx * cy, cx * cy]
+  }
+  look(m, at, lift, p) {
+    const y = p[1] + lift
+    return [at.x + (m[0] * p[0] + m[3] * y + m[6] * p[2]) * at.scale, at.y - (m[1] * p[0] + m[4] * y + m[7] * p[2]) * at.scale]
+  }
+  begin(name) {
+    this.entered[name] = this.now
+    this.wake()
+  }
+  hover(name, x, y) {
+    this.over = name
+    this.lean = [x, y]
+    this.wake()
+  }
+  drag(dx, dy) {
+    this.pull[0] = clamp(this.pull[0] + dx * 0.006, -0.55, 0.55)
+    this.pull[1] = clamp(this.pull[1] + dy * 0.004, -0.3, 0.35)
+    this.wake()
+  }
+  draw(stamp) {
+    this.frame = 0
+    const { gl, canvas, s } = this
+    if (!canvas.isConnected || !s) return
+    const W = canvas.clientWidth,
+      H = canvas.clientHeight
+    if (!W || !H) return
+    this.dt = Math.min(0.1, (stamp - (this.last || stamp - 16)) / 1000)
+    this.last = stamp
+    this.now += this.dt
+    this.moving = false
+    const ratio = Math.min(Math.max(devicePixelRatio || 1, 1.6), 2, Math.sqrt(14e6 / (W * H))),
+      w = Math.round(W * ratio),
+      h = Math.round(H * ratio)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    if (!this.held) {
+      this.pull[0] *= Math.exp(-this.dt * 1.6)
+      this.pull[1] *= Math.exp(-this.dt * 1.6)
+      if (Math.hypot(...this.pull) > 0.002) this.moving = true
+    }
+    this.entered.open ??= 0.01
+    const running = s.flow > 0 && s.flow < 5,
+      at = {}
+    // The floors come together as the page opens, and part a little while a swap goes through.
+    this.open = (1 - smooth(this.since('open', 1.4, 0.15))) * 1.6 + 1.4 + this.ease('open', running ? 0.7 : 0, 4)
+    for (const name of Object.keys(this.rooms)) at[name] = this.where(name)
+    const { tower, build } = at,
+      pinned = build.seen && build.top < H * 0.55 && build.top + build.h > H * 0.45
+    if (pinned && this.on !== s.step) {
+      this.on = s.step
+      this.entered[NAMES[s.step]] = this.now
+    }
+    if (!build.seen) this.on = -1
+    for (const name of [...NAMES, 'try']) if (at[name].seen && this.entered[name] === undefined && at[name].top < H * 0.7) this.entered[name] = this.now
+    this.wipe()
+    const passes = [],
+      any = tower.seen || build.seen || NAMES.some((n) => at[n].seen),
+      alone = !build.seen && !NAMES.some((n) => at[n].seen)
+    const scenes = {
+      check: () => this.check(),
+      app: () => this.app(),
+      money: () => this.money('money', { held: 0, out: 0, flying: 10, dollars: 10, coming: 10, t: this.since('money', 2.4, 0.7) }),
+      match: () => this.match('match', { run: 0 }),
+    }
+    const made = NAMES.map(
+      (name, i) =>
+        any &&
+        this.group(() => {
+          const hot = tower.seen ? this.ease('hot' + i, s.flow === i + 1 ? 1 : 0, 9) : 0
+          this.whole = alone
+          this.shell(hot)
+          scenes[name]()
+          this.whole = false
+        }),
+    )
+    const angle = (name) => {
+      const mine = this.over === name ? 1 : 0,
+        a = this.ease('yaw' + name, TURN + mine * (this.lean[0] * 0.09 + this.pull[0]), 8),
+        b = this.ease('pitch' + name, PITCH + mine * (this.lean[1] * 0.03 + this.pull[1]), 8)
+      return this.turned(a, b)
+    }
+    const pile = (gap) => NAMES.map((n, i) => (3 - i) * (STOREY + gap))
+    const base = (tower.seen || build.seen) && this.group(() => this.base())
+    if (tower.seen) {
+      const m = (tower.m = angle('tower')),
+        { open } = this,
+        lifts = (tower.lifts = pile(open)),
+        top = lifts[0] + WALL
+      const y = this.ease('fall', running ? lifts[s.flow - 1] + 0.95 : s.flow === 5 ? 0.95 : top + 3.1, running ? 5 : 4)
+      passes.push({ g: base, tile: 4, lift: -0.78, at: tower, m })
+      made.forEach((g, i) => passes.push({ g, tile: i, lift: lifts[i], at: tower, m }))
+      passes.push({
+        g: this.group(() => {
+          this.capsule(y)
+          this.chute(top + 1)
+          lifts.forEach((l, i) => this.rails(l, i ? lifts[i - 1] - 0.76 : top + 0.3))
+          if (open > 0.05) for (let i = 1; i < 4; i++) this.dashes(lifts[i] + 0.1, lifts[i - 1] - 0.76)
+        }),
+        tile: -1,
+        lift: 0,
+        at: tower,
+        m,
+      })
+    }
+    if (build.seen) {
+      // The floor being read is in the middle. The ones above have come off like lids. A phone shows one floor at a time.
+      const solo = build.w < 560,
+        m = (build.m = angle('build')),
+        lifts = pile(0),
+        eye = this.ease('eye', lifts[s.step], 4.5),
+        y = this.ease('drop', lifts[s.step] + 0.95, 3.2)
+      const real = (build.lifts = lifts.map((l, i) => l + this.ease('lid' + i, i < s.step ? 1 : solo && i > s.step ? -1 : 0, 3.4) * LID - eye)),
+        reach = build.h / build.scale
+      passes.push({ g: base, tile: 4, lift: real[3] - 0.78, at: build, m })
+      made.forEach((g, i) => {
+        if (Math.abs(real[i]) < reach + 6) passes.push({ g, tile: i, lift: real[i], at: build, m })
+      })
+      passes.push({
+        g: this.group(() => {
+          this.capsule(y)
+          lifts.forEach((l, i) => {
+            if (solo ? i === s.step : i >= s.step) this.rails(l, i && i > s.step ? lifts[i - 1] - 0.76 : l + reach + 8)
+          })
+          if (!s.step) this.chute(lifts[0] + WALL + 1)
+        }),
+        tile: -1,
+        lift: -eye,
+        at: build,
+        m,
+      })
+    }
+    NAMES.forEach((name, i) => {
+      const a = at[name]
+      if (!a.seen) return
+      a.m = angle(name)
+      passes.push(
+        { g: made[i], tile: i, lift: 0, at: a, m: a.m },
+        {
+          g: this.group(() => {
+            this.rails(0, WALL + 0.4)
+            this.capsule(0.95)
+            if (!i) this.chute(WALL + 1)
+          }),
+          tile: -1,
+          lift: 0,
+          at: a,
+          m: a.m,
+        },
+      )
+    })
+    const extra = (name, tile, make) => {
+      const a = at[name]
+      if (a.seen) {
+        a.m = angle(name)
+        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: name === 'move' })
+      }
+    }
+    extra('move', 5, () => this.move())
+    // Coins on the table stop at 50 of each, however much the person has.
+    extra('try', 6, () => {
+      const { trade } = s
+      this.shell(0)
+      this.money('try', {
+        held: Math.min(50, Math.round(s.xlm)),
+        out: s.ready ? s.amount : 0,
+        flying: trade ? trade.xlm : 0,
+        dollars: Math.min(50, Math.round(s.usdc * 10)),
+        coming: trade ? Math.min(50, Math.round(trade.usdc * 10)) : 0,
+        t: trade ? this.since('swapped', 1.7) : 1,
+      })
+    })
+    extra('replay', 7, () => {
+      this.shell(0)
+      this.match('compared', { run: s.run, blank: s.replay !== 'answered', busy: s.replay === 'running', wrong: s.replay === 'problem' })
+    })
+
+    this.paint(passes, W, H)
+
+    for (const tag of this.tags) {
+      const a = at[tag.room]
+      if (!a?.seen || !a.m) continue
+      const [x, y] = this.look(a.m, a, a.lifts ? a.lifts[tag.floor] : 0, typeof tag.at === 'string' ? this.spots[tag.at] : tag.at)
+      if (tag.room === 'build') tag.el.dataset.on = String(tag.floor === s.step)
+      tag.el.style.transform = `translate(${clamp(x - a.left, 0, a.w).toFixed(1)}px,${(y - a.top).toFixed(1)}px)`
+    }
+    if (this.moving || this.held) this.wake()
+    else this.last = 0
+  }
+  stop() {
+    cancelAnimationFrame(this.frame)
+    this.wake = () => {}
+    this.watch.disconnect()
+  }
+}
