@@ -1,0 +1,28 @@
+{
+  "network": "testnet",
+  "chainId": 7835527,
+  "contract": "CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA",
+  "wasmHash": "20a0aa8954fb127aa00e291191bee6c954ffa12d59f263b0e908bdb17b4465d8",
+  "created": "f92713252377d6618f1aeb05c73eb65255266cb2a107e4b6cc45e365320ecfcc",
+  "xlm": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "usdc": {
+    "stellar": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "ethereum": "0xa01e13028c2320d9db67265611f7ac8ad7289a11"
+  },
+  "xlmPriceFeed": {
+    "stellar": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "ethereum": "0xa33b7af6107dabcf90695c7105ffbd594606ab37"
+  },
+  "uniswap": {
+    "weth": "0x0b1d868f05c5193ca1c6ebed85feaec1b96a8636",
+    "factory": "0x14d0dd8b88ed1f9a33c0858782a0e93e54df7b4e",
+    "router": "0x26e45612ce66a301c0b4437b33e6c32a733f7ee0",
+    "pair": "0x92b4B96660B4BccA1c329d8066D170e0bf4DE3c6",
+    "created": {
+      "weth": "937812ae137dfe784296a588d904a4cb21a0137adf8e8875e61597eb13321c5e",
+      "factory": "06788507890656e4838220b05d74d84acedea6a47328871e0f201f520a80067e",
+      "router": "42fd4dc1d014f893ebf99f8fa9fd9bc6ba40640bf1c0fd375a9b1f5c4f6f5623",
+      "pool": "2f09eb84ab851b85082602324b922a0afb5b829ace64275f5a8adefcbca1d2e1"
+    }
+  }
+}
