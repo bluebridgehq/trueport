@@ -78,4 +78,39 @@ impl Word {
         }
         0
     }
+
+    #[inline]
+    pub fn add_carry(self, o: Word) -> (Word, bool) {
+        let mut r = [0; 4];
+        let mut carry = false;
+        for i in 0..4 {
+            let (x, a) = self.0[i].overflowing_add(o.0[i]);
+            let (y, b) = x.overflowing_add(carry as u64);
+            r[i] = y;
+            carry = a | b;
+        }
+        (Word(r), carry)
+    }
+
+    #[inline]
+    pub fn add(self, o: Word) -> Word {
+        self.add_carry(o).0
+    }
+
+    #[inline]
+    pub fn sub(self, o: Word) -> Word {
+        let mut r = [0; 4];
+        let mut borrow = false;
+        for i in 0..4 {
+            let (x, a) = self.0[i].overflowing_sub(o.0[i]);
+            let (y, b) = x.overflowing_sub(borrow as u64);
+            r[i] = y;
+            borrow = a | b;
+        }
+        Word(r)
+    }
+
+    pub fn neg(self) -> Word {
+        Word::ZERO.sub(self)
+    }
 }
