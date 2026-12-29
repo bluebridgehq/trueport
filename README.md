@@ -10,7 +10,7 @@ links you can check.
 
 ## Try it
 
-You need Node 20 or newer. Everything uses Stellar's free test network, and a test account is made for you.
+You need Node 22.12 or newer. Everything uses Stellar's free test network, and a test account is made for you.
 
 ```sh
 npm install
