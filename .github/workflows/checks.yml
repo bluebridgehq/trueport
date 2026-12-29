@@ -55,6 +55,7 @@ jobs:
           name: contract
           path: contract/target/wasm32v1-none/release
       - run: npm ci
+      - run: node tools/test/price.mjs
       - run: npm run prove
       - name: Use it the way an Ethereum app would
         run: |
