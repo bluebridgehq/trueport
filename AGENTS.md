@@ -1,0 +1,35 @@
+# For coding agents
+
+Verbatim is a Stellar contract that runs compiled Ethereum contracts unchanged. [README.md](README.md) says what
+is real, what is not and what the limits are.
+
+## Run it
+
+Needs Node 22.12 or newer. No keys, accounts or settings are needed: a free test network account is made on first
+use and kept in `.account`, which git ignores.
+
+```sh
+npm install
+npm run prove     # checks the main claims on both live networks, about half a minute
+npm start         # the page, on http://localhost:8790
+```
+
+`npm run prove` ends with a non zero exit code if any claim is false. Its last check needs the contract built, and
+is skipped with a note if it is not.
+
+## Test the contract
+
+Needs Rust and Stellar CLI 30.0.1. Build before testing, because some tests load the built contract.
+
+```sh
+cd contract
+stellar contract build
+cargo test
+```
+
+## Before changing anything
+
+* The live contract must match this source byte for byte. A change in `contract/src` that changes the build needs a
+  new deployment and new addresses in `deployment.json`, or the checks fail.
+* Everything runs on Stellar's test network. Never point it at the main network.
+* Run `npm run format:check`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`.
