@@ -38,6 +38,27 @@ addresses given at creation differ, because they point at the copies on Stellar.
 | That USDC traded back for 17.62 XLM | `3f8010546405177ebec32ca1d760d2a39db72201f634a8603d1b39fb347724fb` |
 | The pool brought back from 0.0868 to 0.1095, the real price, by an account of ours | `4c0119f06daf070545c842f2a326ef04b171695c221cdeb3f6813f345375fb0c` |
 
+## Other contracts brought from Ethereum
+
+`npm run bring` and the page do this for any address. The bytes that created the contract on Ethereum create it on
+Stellar, and the resulting code is compared.
+
+| Contract | On Ethereum | On Stellar | Created on Stellar |
+| --- | --- | --- | --- |
+| Bored Ape Yacht Club | `0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d` | `0x87d8b50438bdf5e2d0338a38468f2bdb3c3167df` | `5a7c77a8df23570e5277428f2926fce291da6372f25af7df194d50f16f2fc482` |
+
+## A payment for people to cheat with
+
+The page has a real signed payment that anybody may change, repeat or point at another network. It was signed once,
+and then its key was thrown away.
+
+| What | Where |
+| --- | --- |
+| The wallet that signed it | `0x17B30baf2bD2E01d3dE0662E82BB298574A3DD01` |
+| The payment of 10 XLM, the only one that counted | `410f5791c98ebab5c5bf97b0babf3c3ac228ab2dc66636411617ffaaae7e359c` |
+
+The wallet holds 90 XLM. If any of the tricks worked, that would change.
+
 ## Ethereum transactions replayed
 
 Each one gave the same result, the same gas and the same events as Ethereum recorded.

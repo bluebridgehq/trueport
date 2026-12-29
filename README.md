@@ -34,10 +34,15 @@ npm start          # then open http://localhost:8790
 
 On the page you can:
 
-1. **Swap.** Trade test XLM for test USDC and back through the original Uniswap. Sign with MetaMask, or with a
-   temporary wallet that the page makes for you.
-2. **Replay.** Pick a real Ethereum transaction, or paste the hash of a recent one. It runs again on Stellar, and
+1. **Replay.** Pick a real Ethereum transaction, or paste the hash of a recent one. It runs again on Stellar, and
    you see both results side by side.
+2. **Swap.** Trade test XLM for test USDC and back through the original Uniswap. Sign with MetaMask, or with a
+   temporary wallet that the page makes for you.
+3. **Bring a contract.** Paste the address of any Ethereum contract. The bytes that created it on Ethereum create it
+   on Stellar, the two are compared, and you can use the copy.
+4. **Try to cheat it.** Take a payment that somebody really signed, change the amount or send it twice, and see what
+   the contract says.
+5. **See every result.** Each random Ethereum transaction we replayed is there, including the ones that did not match.
 
 The same things work without a browser:
 
@@ -45,6 +50,7 @@ The same things work without a browser:
 npm run replay        # runs a real, recent Ethereum transaction again on Stellar and compares the two
 npm run replay all    # does it for the 29 saved in contract/tests/mainnet, which never expire
 npm run swap          # trades 10 test XLM for test USDC through the original Uniswap code
+npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract from Ethereum on Stellar, here Bored Ape
 ```
 
 While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would. Foundry
@@ -80,6 +86,8 @@ Not real, or helped along by us:
   large Ethereum transaction, with 594,377 gas and 24 events, used a third. The very largest will not fit.
 * Transactions with blobs or temporary smart accounts (types 3 and 4) are refused. The newest helper contracts,
   for blobs, BLS and Blake2, are missing, and calling one fails safely.
+* Stellar puts data away when nobody has paid to keep it. Everything the page uses is paid for until late June 2027,
+  and `npm run renew` pays for longer. Data that was put away is not lost, and can be brought back.
 * Contracts cannot see old block hashes, because Stellar does not show them. The random number they can read is
   predictable, so it must not decide a lottery.
 * Whoever issues a Stellar token may be able to freeze it or take it back. That stays true here.
@@ -97,6 +105,9 @@ Not real, or helped along by us:
 5. If the code fails, everything it did is undone. If it succeeds, the changes are saved on Stellar.
 
 Nobody holds an owner key. Balances, code and rules cannot be changed by us or anyone else.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has a diagram, what each part does, who has to be trusted for what, and
+why we built it this way.
 
 ## Check our claims
 
@@ -141,7 +152,8 @@ this, and `npm run prove`, on every push.
 | `contract` | The Stellar contract and its tests |
 | `web` | The page. It is plain HTML, CSS and JavaScript, with nothing to build |
 | `bridge` | Serves the page, and lets MetaMask and other Ethereum tools talk to the contract. It never holds a user's key |
-| `tools` | The replay, the Uniswap setup and swap, keeping the pool's price, and deployment |
+| `tools` | The commands: replay, bring, swap, prove, renew, keeping the pool's price, and deployment |
+| `docs` | How it is built, the evidence, and the result of every random replay |
 
 The bridge remembers only the transactions sent through it. The contract itself checks every signature.
 
