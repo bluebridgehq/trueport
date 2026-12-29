@@ -40,9 +40,9 @@ async function funded() {
 
 async function swaps(type, wallet) {
   const [usdc, uniswap] = [dollars(wallet), exchange(wallet)]
-  const [, offer] = await uniswap.getAmountsOut(parseEther('5'), path)
+  const [, offer] = await uniswap.getAmountsOut(parseEther('1'), path)
   const sent = await uniswap.swapExactETHForTokens((offer * 95n) / 100n, path, wallet.address, soon(), {
-    value: parseEther('5'),
+    value: parseEther('1'),
     type,
     ...(type < 2 && { gasPrice: 0 }),
   })
@@ -51,7 +51,7 @@ async function swaps(type, wallet) {
   assert.equal(receipt.status, 1)
   assert(got >= (offer * 95n) / 100n)
   assert(receipt.logs.some((l) => l.address.toLowerCase() === pair.toLowerCase()))
-  step(`signature type ${type}: 5 XLM became ${formatUnits(got, 7)} USDC, ${receipt.gasUsed} gas, ${receipt.logs.length} events`)
+  step(`signature type ${type}: 1 XLM became ${formatUnits(got, 7)} USDC, ${receipt.gasUsed} gas, ${receipt.logs.length} events`)
   return usdc
 }
 
