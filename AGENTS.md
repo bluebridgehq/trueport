@@ -1,7 +1,8 @@
 # For coding agents
 
 Verbatim is a Stellar contract that runs compiled Ethereum contracts unchanged. [README.md](README.md) says what
-is real, what is not and what the limits are.
+is real, what is not and what the limits are. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says which file does what
+and why it is built this way.
 
 ## Run it
 
