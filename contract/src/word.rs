@@ -60,6 +60,11 @@ impl Word {
         self.0[0] | self.0[1] | self.0[2] | self.0[3] == 0
     }
 
+    #[inline]
+    pub fn is_negative(&self) -> bool {
+        self.0[3] >> 63 == 1
+    }
+
     /// The value if it fits in 64 bits.
     #[inline]
     pub fn small(&self) -> Option<u64> {
@@ -108,6 +113,25 @@ impl Word {
             borrow = a | b;
         }
         Word(r)
+    }
+
+    #[inline]
+    pub fn lt(&self, o: &Word) -> bool {
+        for i in (0..4).rev() {
+            if self.0[i] != o.0[i] {
+                return self.0[i] < o.0[i];
+            }
+        }
+        false
+    }
+
+    #[inline]
+    pub fn slt(&self, o: &Word) -> bool {
+        match (self.is_negative(), o.is_negative()) {
+            (true, false) => true,
+            (false, true) => false,
+            _ => self.lt(o),
+        }
     }
 
     pub fn neg(self) -> Word {
