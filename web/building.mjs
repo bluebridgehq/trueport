@@ -400,6 +400,7 @@ export class Building extends Painter {
       this.cells.sort(([a, b], [c, d]) => a + b - c - d || Math.abs(a - b) - Math.abs(c - d))
     }
     const lit = Object.fromEntries(Object.keys(RESULTS).map((r) => [r, this.ease('lit' + r, !only || only === r ? 1 : 0, 7)]))
+    this.half = gap * 0.41
     this.stood = replays.map(({ tall, result }, i) => {
       const [c, r] = this.cells[i],
         on = lit[result],
@@ -413,9 +414,9 @@ export class Building extends Painter {
         x,
         h + (me ? 0.12 : 0),
         z,
-        gap * 0.41,
+        this.half,
         h,
-        gap * 0.41,
+        this.half,
         0.03,
         blend('#333a80', me ? WHITE : RESULTS[result], me ? 1 : on),
         0,
@@ -425,19 +426,26 @@ export class Building extends Painter {
     })
     if (this.stood[picked]) this.spots.picked = this.stood[picked]
   }
-  // Which block of the field is under a point on the screen, or -1.
+  // Which block of the field is under a point on the screen, or the nearest one to it, or -1.
   under(clientX, clientY) {
     const c = this.canvas.getBoundingClientRect(),
       a = this.at?.field
     if (!a?.m || !this.stood) return -1
-    const [px, py] = [clientX - c.left, clientY - c.top]
+    const on = (...p) => this.look(a.m, a, 0, p),
+      [px, py] = [clientX - c.left, clientY - c.top],
+      [ox, oy] = on(0, 0, 0),
+      corners = [on(this.half, 0, this.half), on(this.half, 0, -this.half)],
+      wide = Math.max(...corners.map(([x]) => Math.abs(x - ox))),
+      deep = Math.max(...corners.map(([, y]) => Math.abs(y - oy)))
     let [best, near] = [-1, 18]
     this.stood.forEach(([x, h, z], i) => {
-      const [bx, by] = this.look(a.m, a, 0, [x, 0, z]),
-        [, ty] = this.look(a.m, a, 0, [x, h, z]),
-        d = Math.hypot(px - bx, py - clamp(py, ty, by))
+      const [bx, by] = on(x, 0, z),
+        [, ty] = on(x, h, z),
+        edge = deep * (1 - Math.abs(px - bx) / wide),
+        inside = edge >= 0 && py >= ty - edge && py <= by + edge,
+        d = inside ? 0 : Math.hypot(px - bx, py - clamp(py, ty, by))
       // The later ones stand in front.
-      if (d <= near) [best, near] = [i, Math.max(d, 4)]
+      if (d <= near) [best, near] = [i, d]
     })
     return best
   }
