@@ -190,6 +190,80 @@ fn drop_top(r: &mut Run) -> Next {
     Ok(())
 }
 
+fn push0(r: &mut Run) -> Next {
+    r.put(Word::ZERO)
+}
+
+fn push1(r: &mut Run) -> Next {
+    let x = r.code.bytes.get(r.pc).copied().unwrap_or(0);
+    r.pc += 1;
+    r.put_small(x as u64)
+}
+
+fn push2(r: &mut Run) -> Next {
+    match r.code.bytes.get(r.pc..r.pc + 2) {
+        Some(b) => {
+            r.pc += 2;
+            r.put_small((b[0] as u64) << 8 | b[1] as u64)
+        }
+        None => push_last(r),
+    }
+}
+
+/// PUSH3 to PUSH8.
+fn push_small(r: &mut Run) -> Next {
+    let n = r.code.bytes[r.pc - 1] as usize - 0x5f;
+    match r.code.bytes.get(r.pc..r.pc + n) {
+        Some(b) => {
+            r.pc += n;
+            r.put_small(b.iter().fold(0, |x, b| x << 8 | *b as u64))
+        }
+        None => push_last(r),
+    }
+}
+
+/// PUSH9 to PUSH32, by reading the 32 bytes that end where the value ends.
+fn push(r: &mut Run) -> Next {
+    let n = r.code.bytes[r.pc - 1] as usize - 0x5f;
+    let end = r.pc + n;
+    let b = end
+        .checked_sub(32)
+        .and_then(|from| r.code.bytes.get(from..end))
+        .and_then(|b| b.first_chunk());
+    match b {
+        Some(b) => {
+            r.pc = end;
+            r.put(Word::from_bytes(b).low_bytes(n))
+        }
+        None => push_last(r),
+    }
+}
+
+/// A push near either end of the code. Past the end everything reads as zero.
+#[inline(never)]
+fn push_last(r: &mut Run) -> Next {
+    let code = &r.code.bytes[..];
+    let n = code[r.pc - 1] as usize - 0x5f;
+    let have = &code[r.pc.min(code.len())..(r.pc + n).min(code.len())];
+    let missing = n - have.len();
+    let w = Word::from_slice(have).shl(8 * missing as u32);
+    r.pc += n;
+    r.put(w)
+}
+
+fn dup(r: &mut Run) -> Next {
+    let depth = r.code.bytes[r.pc - 1] as usize - 0x7f;
+    let w = r.stack[r.stack.len() - depth];
+    r.put(w)
+}
+
+fn swap(r: &mut Run) -> Next {
+    let depth = r.code.bytes[r.pc - 1] as usize - 0x8f;
+    let top = r.stack.len() - 1;
+    r.stack.swap(top, top - depth);
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 struct Instruction {
     run: fn(&mut Run) -> Next,
@@ -250,6 +324,27 @@ const fn table() -> [Instruction; 256] {
         0x1d: sar, 3, 2, 1;
         0x1e: leading_zeros, 5, 1, 1;
         0x50: drop_top, 2, 1, 0;
+        0x5f: push0, 2, 0, 1;
+        0x60: push1, 3, 0, 1;
+        0x61: push2, 3, 0, 1;
+        0x62..=0x67: push_small, 3, 0, 1;
+        0x68..=0x7f: push, 3, 0, 1;
+    }
+    let mut n = 0;
+    while n < 16 {
+        t[0x80 + n] = Instruction {
+            run: dup,
+            gas: 3,
+            takes: n as u8 + 1,
+            room: 1023,
+        };
+        t[0x90 + n] = Instruction {
+            run: swap,
+            gas: 3,
+            takes: n as u8 + 2,
+            room: 1024,
+        };
+        n += 1;
     }
     t
 }
