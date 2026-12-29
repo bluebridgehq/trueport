@@ -1,4 +1,5 @@
 //! Reads the signed transactions that Ethereum wallets produce (legacy, EIP-2930 and EIP-1559).
+use crate::machine::Transaction;
 use crate::word::Word;
 use crate::world::{keccak, Address, Log};
 use alloc::vec::Vec;
@@ -167,6 +168,20 @@ impl SignedTx {
             .crypto()
             .secp256k1_recover(&digest, &BytesN::from_array(e, &self.signature), self.recovery_id);
         Word::from_bytes(&keccak(e, &key.to_array()[1..])).to_address()
+    }
+
+    pub fn into_transaction(self, from: Address) -> Transaction {
+        Transaction {
+            from,
+            to: self.to,
+            nonce: self.nonce,
+            value: self.value,
+            data: self.data,
+            gas_limit: self.gas_limit,
+            max_fee: self.max_fee,
+            priority_fee: self.priority_fee,
+            access_list: self.access_list,
+        }
     }
 }
 
