@@ -13,6 +13,7 @@ const dollars = (wallet) =>
       'function balanceOf(address) view returns (uint256)',
       'function symbol() view returns (string)',
       'function transfer(address, uint256) returns (bool)',
+      'function approve(address, uint256) returns (bool)',
       'event Transfer(address indexed from, address indexed to, uint256 value)',
     ],
     wallet,
@@ -23,6 +24,7 @@ const exchange = (wallet) =>
     [
       'function getAmountsOut(uint256, address[]) view returns (uint256[])',
       'function swapExactETHForTokens(uint256, address[], address, uint256) payable returns (uint256[])',
+      'function swapExactTokensForETH(uint256, uint256, address[], address, uint256) returns (uint256[])',
     ],
     wallet,
   )
@@ -53,6 +55,21 @@ async function swaps(type, wallet) {
   assert(receipt.logs.some((l) => l.address.toLowerCase() === pair.toLowerCase()))
   step(`signature type ${type}: 1 XLM became ${formatUnits(got, 7)} USDC, ${receipt.gasUsed} gas, ${receipt.logs.length} events`)
   return usdc
+}
+
+async function swapsBack(usdc, wallet) {
+  const uniswap = exchange(wallet)
+  const all = await usdc.balanceOf(wallet.address)
+  const [there, before] = [[...path].reverse(), await provider.getBalance(wallet.address)]
+  const least = ((await uniswap.getAmountsOut(all, there))[1] * 95n) / 100n
+  const trade = [all, least, there, wallet.address, soon()]
+  await assert.rejects(uniswap.swapExactTokensForETH(...trade), (e) => e.code === 'CALL_EXCEPTION')
+  await (await usdc.approve(router, all)).wait()
+  await (await uniswap.swapExactTokensForETH(...trade)).wait()
+  const got = (await provider.getBalance(wallet.address)) - before
+  assert.equal(await usdc.balanceOf(wallet.address), 0n)
+  assert(got >= least)
+  step(`and back: ${formatUnits(all, 7)} USDC became ${formatEther(got)} XLM, but only once Uniswap was allowed to take it`)
 }
 
 async function payment(usdc, from) {
@@ -95,7 +112,7 @@ await Promise.all(
     const wallet = await funded()
     const usdc = await swaps(type, wallet)
     if (type === 0) await payment(usdc, wallet.address)
-    if (type === 1) await mistakes(wallet)
+    if (type === 1) await Promise.all([mistakes(wallet), swapsBack(usdc, wallet)])
     if (type === 2) await together(wallet)
   }),
 )
