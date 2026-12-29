@@ -1,6 +1,7 @@
 // Talks to the Verbatim contract on Stellar's test network.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { Account, Address, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk'
 
 const HERE = new URL('../deployment.json', import.meta.url)
@@ -38,34 +39,47 @@ export const fields = (values) =>
       .map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: values[k] })),
   )
 
-let me
+async function askFaucet(address) {
+  const r = await fetch('https://friendbot.stellar.org/?addr=' + address, { signal: AbortSignal.timeout(30000) })
+  if (!r.ok) throw new Error(`Stellar's test faucet answered ${r.status}`)
+}
+
+// Remembers the answer, but not a failure.
+function once(work) {
+  let answer
+  return () =>
+    (answer ??= work().catch((e) => {
+      answer = null
+      throw e
+    }))
+}
+
 /// The account that pays: STELLAR_SECRET, or a name known to the Stellar CLI, or a new test account.
-export async function payer() {
-  if (me) return me
-  if (process.env.STELLAR_SECRET) return (me = Keypair.fromSecret(process.env.STELLAR_SECRET))
+export const payer = once(async () => {
+  if (process.env.STELLAR_SECRET) return Keypair.fromSecret(process.env.STELLAR_SECRET)
   if (process.env.STELLAR_ACCOUNT) {
     const secret = execFileSync('stellar', ['keys', 'secret', process.env.STELLAR_ACCOUNT], { encoding: 'utf8' })
-    return (me = Keypair.fromSecret(secret.trim()))
+    return Keypair.fromSecret(secret.trim())
   }
-  if (existsSync(ACCOUNT)) return (me = Keypair.fromSecret(readFileSync(ACCOUNT, 'utf8').trim()))
+  if (existsSync(ACCOUNT)) return Keypair.fromSecret(readFileSync(ACCOUNT, 'utf8').trim())
   const fresh = Keypair.random()
-  const r = await fetch('https://friendbot.stellar.org/?addr=' + fresh.publicKey(), { signal: AbortSignal.timeout(30000) })
-  if (!r.ok) throw new Error(`Stellar's test faucet answered ${r.status}`)
+  await askFaucet(fresh.publicKey())
   writeFileSync(ACCOUNT, fresh.secret() + '\n', { mode: 0o600 })
   console.log(`Made a free test account, kept in .account: ${fresh.publicKey()}`)
-  return (me = fresh)
-}
+  return fresh
+})
 
 // Asking is free, so it does not matter who asks.
 const ANYONE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
 
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const build = (account, operation) =>
   new TransactionBuilder(account, { fee: '1000000', networkPassphrase: Networks.TESTNET }).addOperation(operation).setTimeout(120).build()
 
 function refused(problem) {
   const code = Number(/Error\(Contract, #(\d+)\)/.exec(problem)?.[1] ?? 0)
-  const limit = /ExceededLimit|exceeds|Budget/.test(problem) ? "it needs more than one Stellar transaction may use" : null
-  return Object.assign(new Error(code ? REASONS[code] : (limit ?? REASONS[0])), { code, detail: problem })
+  const big = !code && /ExceededLimit|exceeds|Budget/.test(problem)
+  return Object.assign(new Error(big ? 'it needs more than one Stellar transaction may use' : REASONS[code]), { code, why: big && 'big', detail: problem })
 }
 
 async function simulate(operation, account) {
@@ -100,17 +114,37 @@ async function offer(operation, key) {
     const ready = rpc.assembleTransaction(tx, s).build()
     ready.sign(key)
     const sent = await server.sendTransaction(ready)
-    if (sent.status === 'PENDING') return { hash: sent.hash, used: s.transactionData.build().resources }
+    if (sent.status === 'PENDING' || sent.status === 'DUPLICATE') return { hash: sent.hash, turn: BigInt(ready.sequence), used: s.transactionData.build().resources }
     const reason = sent.errorResult?.result?.type ?? sent.status
     if (sent.status !== 'TRY_AGAIN_LATER' && !/BadSeq/i.test(reason)) throw new Error(`Stellar did not take the transaction: ${reason}`)
-    await new Promise((done) => setTimeout(done, 2000 + Math.random() * 1500))
+    await sleep(2000 + Math.random() * 1500)
   }
   throw new Error('Stellar is busy, please try again')
 }
 
-async function deliver(operation) {
-  const { hash, used } = await offer(operation, await payer())
-  const r = await server.pollTransaction(hash, { attempts: 60, sleepStrategy: () => 1000 })
+/// Waits for the result. Null means it was lost for good, because another program used the account's turn.
+async function outcome({ hash, turn }, key) {
+  let lost = false
+  for (let i = 1; i < 90; i++) {
+    const r = await server.getTransaction(hash)
+    if (r.status !== 'NOT_FOUND') return r
+    if (lost) return null
+    await sleep(1000)
+    if (i % 10 === 0) {
+      lost = BigInt((await server.getAccount(key.publicKey())).sequenceNumber()) >= turn
+      if (lost) await sleep(3000)
+    }
+  }
+  return { status: 'NOT_FOUND' }
+}
+
+async function deliver(operation, key) {
+  let sent, r
+  while (!r) {
+    sent = await offer(operation, key)
+    r = await outcome(sent, key)
+  }
+  const { hash, used } = sent
   if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${hash}: ${r.status}`)
   return {
     hash,
@@ -121,12 +155,32 @@ async function deliver(operation) {
   }
 }
 
-let line = Promise.resolve()
-/// Sends one operation and waits for it. One at a time, because a Stellar account may only have one waiting.
-export function submit(operation) {
-  const job = line.then(() => deliver(operation))
-  line = job.catch(() => {})
-  return job
+// A Stellar account may only have one transaction waiting, so each account sends its own one at a time.
+function line(account) {
+  let last = Promise.resolve()
+  return (operation) => {
+    const job = last.then(async () => deliver(operation, await account()))
+    last = job.catch(() => {})
+    return job
+  }
 }
 
-export const send = (fn, ...args) => submit(new Contract(live.contract).call(fn, ...args))
+/// Sends one operation from the paying account and waits for it.
+export const submit = line(payer)
+const call = (fn, args) => new Contract(live.contract).call(fn, ...args)
+export const send = (fn, ...args) => submit(call(fn, args))
+
+// Extra accounts worked out from the paying one, so long jobs run side by side and nobody's swap waits for them.
+const helper = (n) =>
+  once(async () => {
+    const seed = createHash('sha256').update((await payer()).rawSecretKey()).update(`helper ${n}`).digest()
+    const key = Keypair.fromRawEd25519Seed(seed)
+    await server.getAccount(key.publicKey()).catch((e) => {
+      if (!/not found/i.test(e.message)) throw e
+      return askFaucet(key.publicKey())
+    })
+    return key
+  })
+const helpers = [1, 2, 3, 4].map((n) => line(helper(n)))
+/// The same as `send`, from one of the extra accounts.
+export const sendFrom = (n, fn, ...args) => helpers[n % helpers.length](call(fn, args))
