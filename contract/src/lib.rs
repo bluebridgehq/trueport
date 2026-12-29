@@ -9,3 +9,101 @@ pub mod precompile;
 pub mod tx;
 pub mod word;
 pub mod world;
+
+use machine::{Block, Invalid, Machine, Rules};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Bytes, BytesN, Env};
+use word::Word;
+use world::{keccak, to_vec, World};
+
+/// STELLAR on a phone keypad. A signature for this network is useless on Ethereum, and the reverse.
+pub const CHAIN_ID: u64 = 7835527;
+const MAX_GAS: u64 = 30_000_000;
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Error {
+    Unreadable = 1,
+    WrongNetwork = 2,
+    WrongNonce = 3,
+    NotEnoughBalance = 4,
+    NotEnoughGas = 5,
+    BadFee = 6,
+    TooBig = 7,
+}
+
+impl From<Invalid> for Error {
+    fn from(i: Invalid) -> Error {
+        match i {
+            Invalid::Nonce => Error::WrongNonce,
+            Invalid::Balance => Error::NotEnoughBalance,
+            Invalid::Gas => Error::NotEnoughGas,
+            Invalid::Fee => Error::BadFee,
+            Invalid::TooBig => Error::TooBig,
+        }
+    }
+}
+
+/// What a transaction did, in the terms Ethereum uses.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Receipt {
+    pub ok: bool,
+    pub gas_used: u64,
+    pub output: Bytes,
+    /// Hash of every event, computed the way Ethereum does, so two runs can be compared.
+    pub logs_hash: BytesN<32>,
+    pub log_count: u32,
+    pub from: BytesN<20>,
+    pub created: Option<BytesN<20>>,
+}
+
+#[contract]
+pub struct Evm;
+
+/// The block a transaction sees. Fees go to whoever delivered it.
+fn here(e: &Env, deliverer: [u8; 20]) -> Block {
+    let l = e.ledger();
+    let mut seed = l.sequence().to_be_bytes().to_vec();
+    seed.extend_from_slice(&l.timestamp().to_be_bytes());
+    Block {
+        rules: Rules::Osaka,
+        chain_id: CHAIN_ID,
+        number: l.sequence() as u64,
+        timestamp: l.timestamp(),
+        coinbase: deliverer,
+        gas_limit: MAX_GAS,
+        base_fee: Word::ZERO,
+        blob_base_fee: Word::ONE,
+        random: Word::from_bytes(&keccak(e, &seed)),
+    }
+}
+
+fn receipt(e: &Env, m: &Machine, from: &[u8; 20], r: machine::Receipt) -> Receipt {
+    Receipt {
+        ok: r.ok,
+        gas_used: r.gas_used,
+        output: Bytes::from_slice(e, &r.output),
+        logs_hash: BytesN::from_array(e, &keccak(e, &tx::encode_logs(&m.world.logs))),
+        log_count: m.world.logs.len() as u32,
+        from: BytesN::from_array(e, from),
+        created: r.created.map(|a| BytesN::from_array(e, &a)),
+    }
+}
+
+#[contractimpl]
+impl Evm {
+    /// Runs a transaction exactly as an Ethereum wallet signed it. Anyone may deliver it, and any fee
+    /// the signer offered goes to the Ethereum address the deliverer names.
+    pub fn execute(e: Env, raw: Bytes, deliverer: BytesN<20>) -> Result<Receipt, Error> {
+        let s = tx::parse(&to_vec(&raw)).ok_or(Error::Unreadable)?;
+        if s.chain_id != Some(CHAIN_ID) {
+            return Err(Error::WrongNetwork);
+        }
+        let from = s.signer(&e);
+        let mut m = Machine::new(&e, World::new(&e, true), here(&e, deliverer.to_array()));
+        let r = m.transact(s.into_transaction(from))?;
+        m.world.save();
+        Ok(receipt(&e, &m, &from, r))
+    }
+}
