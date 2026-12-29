@@ -47,14 +47,14 @@ async function fill() {
 }
 
 async function run(t) {
-  // Our own connections can fail, which says nothing about the transaction, so those get another try.
+  // The free Ethereum node turns us away when it is busy, which says nothing about the transaction, so those wait for another try.
   for (let tries = 1; ; tries++) {
     try {
       return await replay(t.hash)
     } catch (e) {
       if (['big', 'kind'].includes(e.why)) return { verdict: e.why }
-      if (tries === 3) return { verdict: 'not run', problem: e.message }
-      await sleep(3000 * tries)
+      if (tries === 8) return { verdict: 'not run', problem: e.message }
+      await sleep(5000 * tries)
     }
   }
 }
