@@ -4,7 +4,7 @@
 //! the branches that are not taken, so one large `match` pays for every instruction at every step.
 //! Written that way a step cost about 60,000 units. Small functions bring it down to a few hundred.
 use crate::gas;
-use crate::machine::{Machine, Message};
+use crate::machine::{Machine, Message, Rules};
 use crate::word::Word;
 use crate::world::Code;
 use alloc::vec::Vec;
@@ -128,6 +128,22 @@ pairs! {
     rem: |a, b| a.div_rem(b).1;
     srem: |a, b| a.srem(b);
     sign_extend: |byte, x| x.sign_extend(byte);
+    lt: |a, b| Word::new(a.lt(&b) as u64);
+    gt: |a, b| Word::new(b.lt(&a) as u64);
+    slt: |a, b| Word::new(a.slt(&b) as u64);
+    sgt: |a, b| Word::new(b.slt(&a) as u64);
+    eq: |a, b| Word::new((a == b) as u64);
+    and: |a, b| a.zip(b, |x, y| x & y);
+    or: |a, b| a.zip(b, |x, y| x | y);
+    xor: |a, b| a.zip(b, |x, y| x ^ y);
+    byte: |i, x| Word::new(x.byte(i));
+    shl: |n, x| x.shl(shift(n));
+    shr: |n, x| x.shr(shift(n));
+    sar: |n, x| x.sar(shift(n));
+}
+
+fn shift(n: Word) -> u32 {
+    n.small().map_or(256, |x| x.min(256)) as u32
 }
 
 fn stop(_: &mut Run) -> Next {
@@ -152,6 +168,21 @@ fn exp(r: &mut Run) -> Next {
     let (base, exponent) = (r.pop(), r.pop());
     r.charge(50 * exponent.bits().div_ceil(8) as u64)?;
     r.put(base.pow(exponent))
+}
+
+fn is_zero(r: &mut Run) -> Next {
+    one(r, |a| Word::new(a.is_zero() as u64))
+}
+
+fn not(r: &mut Run) -> Next {
+    one(r, |a| a.not())
+}
+
+fn leading_zeros(r: &mut Run) -> Next {
+    if r.machine.block.rules < Rules::Osaka {
+        return Err(Stop::Fail);
+    }
+    one(r, |a| Word::new(256 - a.bits() as u64))
 }
 
 fn drop_top(r: &mut Run) -> Next {
@@ -203,6 +234,21 @@ const fn table() -> [Instruction; 256] {
         0x09: mul_mod, 8, 3, 1;
         0x0a: exp, 10, 2, 1;
         0x0b: sign_extend, 5, 2, 1;
+        0x10: lt, 3, 2, 1;
+        0x11: gt, 3, 2, 1;
+        0x12: slt, 3, 2, 1;
+        0x13: sgt, 3, 2, 1;
+        0x14: eq, 3, 2, 1;
+        0x15: is_zero, 3, 1, 1;
+        0x16: and, 3, 2, 1;
+        0x17: or, 3, 2, 1;
+        0x18: xor, 3, 2, 1;
+        0x19: not, 3, 1, 1;
+        0x1a: byte, 3, 2, 1;
+        0x1b: shl, 3, 2, 1;
+        0x1c: shr, 3, 2, 1;
+        0x1d: sar, 3, 2, 1;
+        0x1e: leading_zeros, 5, 1, 1;
         0x50: drop_top, 2, 1, 0;
     }
     t
