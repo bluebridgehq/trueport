@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT ?? 8790)
 const HOST = process.env.HOST ?? '127.0.0.1'
 const LONGEST = 1_000_000
 const zip = promisify(gzip)
+const ELSEWHERE = { 'deployment.json': '../deployment.json', 'ethers.mjs': '../node_modules/ethers/dist/ethers.min.js' }
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -29,7 +30,7 @@ const SAFETY = {
 async function page(request, response) {
   const path = request.url.split('?')[0]
   const name = path === '/' ? 'index.html' : path.slice(1)
-  const where = name === 'deployment.json' ? '../deployment.json' : `../web/${name}`
+  const where = ELSEWHERE[name] ?? `../web/${name}`
   // Only plain names inside the web folder, so nothing else on this computer can be asked for.
   const file = /^(fonts\/)?[\w-]+\.\w+$/.test(name) && TYPES[extname(name)] ? await readFile(new URL(where, import.meta.url)).catch(() => null) : null
   if (!file) return response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found')
