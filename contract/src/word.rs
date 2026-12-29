@@ -332,6 +332,25 @@ impl Word {
         Word(w)
     }
 
+    /// Whether this number has a square root modulo an odd prime, found with the Jacobi symbol.
+    /// It must be smaller than the prime.
+    pub fn is_square(self, prime: Word) -> bool {
+        let (mut a, mut n, mut square) = (self, prime, true);
+        while !a.is_zero() {
+            while a.0[0] & 1 == 0 {
+                let zeros = a.0[0].trailing_zeros().min(63);
+                a = a.shr(zeros);
+                square ^= zeros & 1 == 1 && matches!(n.0[0] & 7, 3 | 5);
+            }
+            if a.lt(&n) {
+                square ^= a.0[0] & n.0[0] & 3 == 3;
+                (a, n) = (n, a);
+            }
+            a = a.sub(n);
+        }
+        square
+    }
+
     /// One byte, counted from the most significant.
     pub fn byte(self, i: Word) -> u64 {
         match i.small() {
