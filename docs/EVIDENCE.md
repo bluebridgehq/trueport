@@ -72,6 +72,33 @@ Each one gave the same result, the same gas and the same events as Ethereum reco
 
 Run `npm run replay` to do it with a fresh transaction from the last few minutes.
 
+### 1,000 transactions at random
+
+On 29 December 2026 we took 1,000 transactions at random from 84 Ethereum blocks, 26737259 to 26737443, in one
+run, minutes after they happened. Every kind was allowed in, including the ones we knew would fail.
+[replays.csv](replays.csv) has all of them, with the transaction on Stellar for each one that ran there.
+
+| Result | Transactions |
+| --- | --- |
+| The same result, gas and events as Ethereum | 786 |
+| Needs an earlier transaction from its block, so it cannot run alone | 171 |
+| Different | 1 |
+| A kind we refuse: blobs and temporary smart accounts | 28 |
+| Too big for one Stellar transaction | 2 |
+| Not run, because the free Ethereum node was too busy to answer | 12 |
+
+Of the 786 that were the same, 532 called or created a contract and the other 254 were plain payments. The largest used
+2,313,467 gas on Ethereum, and 97% of the computing one Stellar transaction may use.
+
+**The different one** is `0x5efe9883a77d6a3923fc6d2c6c80a67c1d003c961695de6fa79881ecf27b9600`. Its contract compares the
+hash of the block before with one it was given. Stellar does not show contracts old block hashes, so ours answers
+zero, and the contract stopped with `WrongBlock()`. We ran it again in a test copy that was given that one hash, and it
+came out the same as on Ethereum, with 317,992 gas and 14 events.
+
+**The ones that cannot run alone** were checked too. 22 ran, and gave the same answer as Ethereum's own software from the
+same starting state. The other 149 were refused before they started. In Ethereum's own blocks, each of those has an
+earlier transaction in the same block that it was waiting for: one from the same sender, or a payment to it.
+
 ### All 29 saved transactions
 
 `contract/tests/mainnet` keeps 29 real transactions with everything they started from. On 29 December 2026

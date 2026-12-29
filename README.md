@@ -42,7 +42,9 @@ On the page you can:
    on Stellar, the two are compared, and you can use the copy.
 4. **Try to cheat it.** Take a payment that somebody really signed, change the amount or send it twice, and see what
    the contract says.
-5. **See every result.** Each random Ethereum transaction we replayed is there, including the ones that did not match.
+5. **See every result.** We took 1,000 Ethereum transactions at random. 786 came out exactly the same, 171 need an
+   earlier one from their block and cannot run alone anywhere, 1 came out different, and 42 were not run. All of
+   them are there.
 
 The same things work without a browser:
 
@@ -83,14 +85,14 @@ Not real, or helped along by us:
 ## Limits
 
 * It has had no independent audit, so it should not hold real money yet.
-* Everything has to fit in one Stellar transaction. A Uniswap swap uses about 3% of the computing one may use. A
-  large Ethereum transaction, with 594,377 gas and 24 events, used a third. The very largest will not fit.
+* Everything has to fit in one Stellar transaction. A Uniswap swap uses about 3% of the computing one may use.
+  The largest of our 1,000 that fit, with 2,313,467 gas, used 97%, and 2 did not fit.
 * Transactions with blobs or temporary smart accounts (types 3 and 4) are refused. The newest helper contracts,
   for blobs, BLS and Blake2, are missing, and calling one fails safely.
 * Stellar puts data away when nobody has paid to keep it. Everything the page uses is paid for until late June 2027,
   and `npm run renew` pays for longer. Data that was put away is not lost, and can be brought back.
-* Contracts cannot see old block hashes, because Stellar does not show them. The random number they can read is
-  predictable, so it must not decide a lottery.
+* Contracts cannot see old block hashes, because Stellar does not show them. That is why 1 of the 1,000 transactions
+  came out different. The random number they can read is predictable, so it must not decide a lottery.
 * Whoever issues a Stellar token may be able to freeze it or take it back. That stays true here.
 * A replay can differ when an earlier transaction in the same block changed what this one saw. The command says
   so, and checks that Ethereum's own software gives the same answer from the same starting point.
