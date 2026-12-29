@@ -7,6 +7,22 @@ Runs Ethereum apps on Stellar without changing them.
 Verbatim is one Stellar contract that executes Ethereum's contract code exactly as Ethereum does. The
 original Uniswap runs on it today, on Stellar's test network, trading Stellar's own XLM and test USDC.
 
+* **Use it:** [verbatim-production-39ff385c.up.railway.app](https://verbatim-production-39ff385c.up.railway.app). Nothing to
+  install, and no wallet needed.
+* **The contract on Stellar:** [`CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA`](https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA)
+* **Check it yourself:** `npm install && npm run prove` tests [our main claims](#check-our-claims) on both live networks, in
+  about half a minute.
+
+| What happened on Stellar | Transaction |
+| --- | --- |
+| Uniswap's original router was created. Its code is the same as on Ethereum, apart from the two addresses it points at | [42fd4dc1](https://stellar.expert/explorer/testnet/tx/42fd4dc1d014f893ebf99f8fa9fd9bc6ba40640bf1c0fd375a9b1f5c4f6f5623) |
+| 10 XLM were traded for USDC through it, signed with an Ethereum key | [64e5eb10](https://stellar.expert/explorer/testnet/tx/64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf) |
+| USDC from a trade went out to an ordinary Stellar account | [964d5cf5](https://stellar.expert/explorer/testnet/tx/964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e) |
+| Bored Ape's contract was created, and its code is identical to Ethereum's | [5a7c77a8](https://stellar.expert/explorer/testnet/tx/5a7c77a8df23570e5277428f2926fce291da6372f25af7df194d50f16f2fc482) |
+| [A real Ethereum transaction](https://etherscan.io/tx/0x415f8ccf4a33fcf8fa8bf35f7ec41f5f8d7f61d37af8e375ba9eecfe14ef924b) of 1,862,019 gas ran again, with the same result, gas and events | [509b4d99](https://stellar.expert/explorer/testnet/tx/509b4d99ddf835f4c594fe550f71f42d6e05759f3c52d15fa557fc53426da990) |
+
+[docs/EVIDENCE.md](docs/EVIDENCE.md) has the rest.
+
 ## Why
 
 Most smart contracts are written for Ethereum, and Stellar cannot run them. A team that wants its app on
@@ -22,14 +38,34 @@ exchange was rebuilt from the ground up. Meanwhile MetaMask
 | Someone with MetaMask | Uses an app on Stellar and signs as usual, with no new wallet |
 | Someone with a Stellar account | Uses an Ethereum app with their own XLM and USDC, and can take them back out |
 
+A team does not have to decide anything first. `npm run bring` and the address of its contract put a copy on the test
+network, so it can see how its app behaves on Stellar before paying for a rewrite.
+
+## Will my app fit?
+
+Everything an app does in one go has to fit in one Stellar transaction, which has a limit on computing. To see what that
+means for real apps, we measured the 555 contract transactions that ran out of
+[1,000 taken from Ethereum at random](docs/EVIDENCE.md#1000-transactions-at-random):
+
+| Gas used on Ethereum | Transactions | Share of the limit, typical | Share of the limit, highest |
+| --- | --- | --- | --- |
+| Under 60,000 | 272 | 1.4% | 2.2% |
+| 60,000 to 150,000 | 192 | 2.0% | 12.9% |
+| 150,000 to 300,000 | 65 | 7.3% | 20.4% |
+| 300,000 to 600,000 | 20 | 13.3% | 58.1% |
+| Over 600,000 | 6 | 56.7% | 97.1% |
+
+* **Fits easily:** 520 of the 555 used less than a tenth of the limit. A Uniswap swap uses about 4%.
+* **Test it first:** anything over 600,000 gas. Some fit and some will not.
+* **Does not fit:** 2 of the 1,000 were too big. They used 2.9 and 6.4 million gas.
+* **Creating a contract** also has to fit. Uniswap's router, 21,943 bytes where Ethereum allows 24,576, used 3.4%.
+
+The rest of what does not work yet is under [Limits](#limits).
+
 ## Try it
 
-**Open it now: [verbatim-production-39ff385c.up.railway.app](https://verbatim-production-39ff385c.up.railway.app)**. There is nothing to install,
-and no wallet is needed.
-
-To run it yourself you need Node 22.12 or newer. Everything uses Stellar's free test network, and a test account is
-made for you. If you only have a minute, `npm install && npm run prove` [checks our main claims](#check-our-claims)
-for you.
+The [live page](https://verbatim-production-39ff385c.up.railway.app) is the quickest way. To run it yourself you need Node
+22.12 or newer. Everything uses Stellar's free test network, and a test account is made for you.
 
 ```sh
 npm install
@@ -89,8 +125,7 @@ Not real, or helped along by us:
 ## Limits
 
 * It has had no independent audit, so it should not hold real money yet.
-* Everything has to fit in one Stellar transaction. A Uniswap swap uses about 3% of the computing one may use.
-  The largest of our 1,000 that fit, with 2,313,467 gas, used 97%, and 2 did not fit.
+* Everything has to fit in one Stellar transaction. [Will my app fit?](#will-my-app-fit) has the numbers.
 * Transactions with blobs or temporary smart accounts (types 3 and 4) are refused. The newest helper contracts,
   for blobs, BLS and Blake2, are missing, and calling one fails safely.
 * Stellar puts data away when nobody has paid to keep it. Everything the page uses is paid for until late June 2027,

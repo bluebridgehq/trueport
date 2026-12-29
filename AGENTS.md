@@ -15,6 +15,9 @@ npm run prove     # checks the main claims on both live networks, about half a m
 npm start         # the page, on http://localhost:8790
 ```
 
+The contract is live on Stellar's test network as `CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA`, and
+[docs/EVIDENCE.md](docs/EVIDENCE.md) lists its transactions. `deployment.json` has every address the tools use.
+
 The same page is live at https://verbatim-production-39ff385c.up.railway.app. To put it on a host yourself, set `HOST=0.0.0.0`
 and, if the host does not choose one, `PORT`. Each visitor is limited by `bridge/limits.mjs`.
 
