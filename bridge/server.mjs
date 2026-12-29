@@ -1,0 +1,78 @@
+// Serves the web page, and lets MetaMask, Foundry and other Ethereum tools talk to the contract at /rpc.
+import http from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
+import { live } from '../tools/stellar.mjs'
+import { answer } from './methods.mjs'
+
+const PORT = Number(process.env.PORT ?? 8790)
+const HOST = process.env.HOST ?? '127.0.0.1'
+const LONGEST = 1_000_000
+const zip = promisify(gzip)
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+}
+const SAFETY = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+}
+
+async function page(request, response) {
+  const path = request.url.split('?')[0]
+  const name = path === '/' ? 'index.html' : path.slice(1)
+  const where = name === 'deployment.json' ? '../deployment.json' : `../web/${name}`
+  // Only plain names inside the web folder, so nothing else on this computer can be asked for.
+  const file = /^(fonts\/)?[\w-]+\.\w+$/.test(name) && TYPES[extname(name)] ? await readFile(new URL(where, import.meta.url)).catch(() => null) : null
+  if (!file) return response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found')
+  const small = !/font|image\/png/.test(TYPES[extname(name)]) && /gzip/.test(request.headers['accept-encoding'] ?? '')
+  response.writeHead(200, {
+    ...SAFETY,
+    'content-type': TYPES[extname(name)],
+    'cache-control': name.startsWith('fonts/') ? 'public, max-age=31536000' : 'no-cache',
+    ...(small && { 'content-encoding': 'gzip' }),
+  })
+  response.end(request.method === 'HEAD' ? undefined : small ? await zip(file) : file)
+}
+
+async function calls(request, response) {
+  const parts = []
+  let size = 0
+  for await (const part of request) {
+    size += part.length
+    if (size > LONGEST) return response.writeHead(413).end()
+    parts.push(part)
+  }
+  response.setHeader('content-type', 'application/json')
+  let q
+  try {
+    q = JSON.parse(Buffer.concat(parts))
+  } catch {
+    return response.writeHead(400).end('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"not JSON"}}')
+  }
+  response.end(JSON.stringify(Array.isArray(q) ? await Promise.all(q.slice(0, 100).map(answer)) : await answer(q)))
+}
+
+http
+  .createServer(async (request, response) => {
+    response.setHeader('access-control-allow-origin', '*')
+    response.setHeader('access-control-allow-headers', 'content-type')
+    try {
+      if (request.method === 'OPTIONS') response.end()
+      else if (request.method === 'POST') await calls(request, response)
+      else await page(request, response)
+    } catch (e) {
+      console.log(`${request.method} ${request.url}: ${e.message}`)
+      if (!response.headersSent) response.writeHead(500)
+      response.end()
+    }
+  })
+  .listen(PORT, HOST, () => console.log(`Open http://localhost:${PORT}\nContract ${live.contract} on Stellar's test network`))

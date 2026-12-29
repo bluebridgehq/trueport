@@ -1,21 +1,21 @@
-// Lets MetaMask, Foundry and other Ethereum tools use the Verbatim contract on Stellar.
+// Answers the calls Ethereum tools make, by asking the Verbatim contract on Stellar.
 //
-// It speaks Ethereum's own protocol on one side and Stellar's on the other. It holds no user keys: a
-// signed transaction goes to the contract untouched, and the contract itself checks who signed it.
-import http from 'node:http'
+// It holds no user keys. A signed transaction goes to the contract untouched, and the contract itself
+// checks who signed it.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { Transaction, getAddress, keccak256 } from 'ethers'
 import { scValToNative } from '@stellar/stellar-sdk'
-import { ask, bytes, hex, live, maybe, number, payer, send, server, symbol, who, word } from '../tools/stellar.mjs'
+import { ask, bytes, courier, hex, live, maybe, number, payer, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
+import { another, replayState, startReplay } from './replays.mjs'
 
-const PORT = Number(process.env.PORT ?? 8790)
-const HOST = process.env.HOST ?? '127.0.0.1'
 const HISTORY = new URL('./.history.jsonl', import.meta.url)
 const NOBODY = '0x' + '0'.repeat(40)
 const EMPTY = '0x' + '0'.repeat(64)
 const NO_BLOOM = '0x' + '0'.repeat(512)
 const MAX_GAS = 30_000_000
 const TEST_XLM = 50n
+const GIFTS_AN_HOUR = 100
+const HOUR = 3600_000
 const quantity = (n) => '0x' + BigInt(n).toString(16)
 
 const known = new Map()
@@ -61,7 +61,7 @@ function ethereumLog(topics, data, place) {
 }
 
 async function deliver(raw, t) {
-  const r = await send('execute', bytes(raw), await operator())
+  const r = await courier(t.from, 'execute', bytes(raw), await operator())
   const l = await ledger(r.ledger)
   const place = { blockNumber: quantity(r.ledger), blockHash: '0x' + l.hash, transactionHash: t.hash }
   const events = (await server.getTransaction(r.hash)).events.contractEventsXdr.flat()
@@ -153,9 +153,12 @@ const given = new Map()
 /// Test money, for the test network only: enough XLM to try things.
 async function testMoney([address]) {
   const a = getAddress(address).toLowerCase()
-  if (Date.now() - (given.get(a) ?? 0) < 3600_000) throw problem('This address already got test XLM in the last hour')
+  for (const [one, at] of given) if (Date.now() - at > HOUR) given.delete(one)
+  if (given.has(a)) throw problem('This address already got test XLM in the last hour')
+  if (given.size >= GIFTS_AN_HOUR) throw problem('A lot of people are trying this right now. Please come back in an hour')
   given.set(a, Date.now())
   try {
+    await refill().catch((e) => console.log(`The faucet did not refill us: ${e.message}`))
     const r = await send('deposit', who((await payer()).publicKey()), who(live.xlm), bytes(a), number(TEST_XLM * 10_000_000n, 'i128'))
     return r.hash
   } catch (e) {
@@ -206,9 +209,13 @@ const METHODS = {
     return t ? { waiting: t.waiting, failed: t.failed, ok: t.ok, signer: t.signer, stellar: t.stellar } : null
   },
   verbatim_testMoney: testMoney,
+  /// Replays an Ethereum transaction on Stellar. The answer says how far it is, so ask again until it is done.
+  verbatim_replay: startReplay,
+  verbatim_replayState: replayState,
+  verbatim_recentTransaction: another,
 }
 
-async function answer(q) {
+export async function answer(q) {
   const head = { jsonrpc: '2.0', id: q?.id ?? null }
   try {
     if (!Object.hasOwn(METHODS, q?.method)) throw problem(`the method ${q?.method} is not supported`, -32601)
@@ -218,33 +225,3 @@ async function answer(q) {
     return { ...head, error: { code, message: String(e.message).slice(0, 300), ...(data && { data }) } }
   }
 }
-
-const FILES = { '/': ['wallet.html', 'text/html; charset=utf-8'], '/deployment.json': ['../deployment.json', 'application/json'] }
-http
-  .createServer((request, response) => {
-    response.setHeader('access-control-allow-origin', '*')
-    response.setHeader('access-control-allow-headers', 'content-type')
-    if (request.method === 'OPTIONS') return response.end()
-    if (request.method === 'GET') {
-      const file = FILES[request.url.split('?')[0]]
-      if (!file) return response.writeHead(404).end('Not found')
-      response.setHeader('content-type', file[1])
-      return response.end(readFileSync(new URL(file[0], import.meta.url)))
-    }
-    let body = ''
-    request.on('data', (part) => {
-      body += part
-      if (body.length > 1_000_000) request.destroy()
-    })
-    request.on('end', async () => {
-      response.setHeader('content-type', 'application/json')
-      let q
-      try {
-        q = JSON.parse(body)
-      } catch {
-        return response.writeHead(400).end('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"not JSON"}}')
-      }
-      response.end(JSON.stringify(Array.isArray(q) ? await Promise.all(q.slice(0, 100).map(answer)) : await answer(q)))
-    })
-  })
-  .listen(PORT, HOST, () => console.log(`Open http://localhost:${PORT}\nContract ${live.contract} on Stellar's test network`))
