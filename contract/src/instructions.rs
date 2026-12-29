@@ -675,6 +675,29 @@ fn call(r: &mut Run) -> Next {
     r.put_small(o.ok as u64)
 }
 
+/// SELFDESTRUCT after EIP-6780: it moves the balance, and only removes a contract made in this transaction.
+fn self_destruct(r: &mut Run) -> Next {
+    r.writable()?;
+    let heir = r.pop().to_address();
+    let me = r.call.account;
+    let world = &mut r.machine.world;
+    let heir = world.account(&heir);
+    let mut cost = if world.warm_account(heir) { 0 } else { gas::COLD_ACCOUNT };
+    let balance = world.accounts[me].balance;
+    if !balance.is_zero() && world.is_empty(heir) {
+        cost += gas::NEW_ACCOUNT;
+    }
+    if heir != me {
+        world.transfer(me, heir, balance);
+    }
+    if world.accounts[me].created {
+        world.set_balance(me, Word::ZERO);
+        world.mark_destroyed(me);
+    }
+    r.charge(cost)?;
+    Err(Stop::Done)
+}
+
 #[derive(Clone, Copy)]
 struct Instruction {
     run: fn(&mut Run) -> Next,
@@ -789,6 +812,7 @@ const fn table() -> [Instruction; 256] {
         0xf5: create, 0, 4, 1;
         0xfa: call, 0, 6, 1;
         0xfd: revert, 0, 2, 0;
+        0xff: self_destruct, 5000, 1, 0;
     }
     let mut n = 0;
     while n < 16 {
