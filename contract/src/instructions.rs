@@ -248,8 +248,44 @@ fn store_byte(r: &mut Run) -> Next {
     Ok(())
 }
 
+fn jump_to(r: &mut Run, to: Word) -> Next {
+    match to.small() {
+        Some(t) if t < 1 << 32 && r.code.can_jump_to(t as usize) => {
+            r.pc = t as usize;
+            Ok(())
+        }
+        _ => Err(Stop::Fail),
+    }
+}
+
+fn jump(r: &mut Run) -> Next {
+    let to = r.pop();
+    jump_to(r, to)
+}
+
+fn jump_if(r: &mut Run) -> Next {
+    let (to, condition) = (r.pop(), r.pop());
+    if condition.is_zero() {
+        Ok(())
+    } else {
+        jump_to(r, to)
+    }
+}
+
+fn position(r: &mut Run) -> Next {
+    r.put_small(r.pc as u64 - 1)
+}
+
 fn memory_size(r: &mut Run) -> Next {
     r.put_small(r.memory.len() as u64)
+}
+
+fn gas_left(r: &mut Run) -> Next {
+    r.put_small(r.gas)
+}
+
+fn nothing(_: &mut Run) -> Next {
+    Ok(())
 }
 
 fn memory_copy(r: &mut Run) -> Next {
@@ -398,7 +434,12 @@ const fn table() -> [Instruction; 256] {
         0x51: load, 3, 1, 1;
         0x52: store, 3, 2, 0;
         0x53: store_byte, 3, 2, 0;
+        0x56: jump, 8, 1, 0;
+        0x57: jump_if, 10, 2, 0;
+        0x58: position, 2, 0, 1;
         0x59: memory_size, 2, 0, 1;
+        0x5a: gas_left, 2, 0, 1;
+        0x5b: nothing, 1, 0, 0;
         0x5e: memory_copy, 3, 3, 0;
         0x5f: push0, 2, 0, 1;
         0x60: push1, 3, 0, 1;
