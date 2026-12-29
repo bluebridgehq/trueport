@@ -10,10 +10,15 @@
   "scripts": {
     "start": "node bridge/server.mjs",
     "replay": "node tools/replay.mjs",
-    "swap": "node tools/uniswap.mjs swap"
+    "swap": "node tools/uniswap.mjs swap",
+    "format": "prettier --write \"**/*.{mjs,css,html}\"",
+    "format:check": "prettier --check \"**/*.{mjs,css,html}\""
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",
     "ethers": "^6.18.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }
