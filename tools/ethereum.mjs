@@ -1,8 +1,11 @@
 // Reads a real Ethereum transaction and everything it depended on, from a free public node.
 export const NODE = process.env.ETHEREUM_RPC ?? 'https://ethereum-rpc.publicnode.com'
 
+/// An error with a short name, so whoever shows it can choose the words.
+export const problem = (why, message) => Object.assign(new Error(message), { why })
+
 async function post(body) {
-  let problem
+  let last
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const r = await fetch(NODE, {
@@ -13,17 +16,17 @@ async function post(body) {
       })
       if (r.ok) return await r.json()
       const said = await r.text()
-      problem = new Error(`The Ethereum node answered ${r.status}`)
+      last = problem('node', `The Ethereum node answered ${r.status}`)
       if (/archive/i.test(said)) {
-        problem = new Error('It is too old for the free Ethereum node, which only keeps recent blocks. Set ETHEREUM_RPC to a node with full history')
+        last = problem('old', 'It is too old for the free Ethereum node, which only keeps recent blocks. Set ETHEREUM_RPC to a node with full history')
         break
       }
-    } catch (e) {
-      problem = e
+    } catch {
+      last = problem('node', 'The Ethereum node did not answer')
     }
     await new Promise((done) => setTimeout(done, 500 * 2 ** attempt))
   }
-  throw problem
+  throw last
 }
 
 export async function ask(method, ...params) {
@@ -67,7 +70,9 @@ export async function loadTransaction(hash) {
     ['eth_getTransactionReceipt', [hash]],
     ['eth_getRawTransactionByHash', [hash]],
   ])
-  if (!t || !receipt) throw new Error('No such transaction on Ethereum')
+  if (!t) throw problem('unknown', 'No such transaction on Ethereum')
+  if (!receipt) throw problem('waiting', 'Ethereum has not finished this one yet')
+  if (!['0x0', '0x1', '0x2'].includes(t.type)) throw problem('kind', 'It carries blobs or a temporary smart account, which cannot be replayed yet')
   const block = await ask('eth_getBlockByNumber', t.blockNumber, false)
   return { t, receipt, raw, block }
 }
