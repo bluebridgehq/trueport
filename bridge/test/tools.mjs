@@ -5,48 +5,71 @@ import { Contract, JsonRpcProvider, Wallet, formatEther, formatUnits, parseEther
 
 const live = JSON.parse(readFileSync(new URL('../../deployment.json', import.meta.url)))
 const provider = new JsonRpcProvider(process.argv[2] ?? 'http://localhost:8790', live.chainId, { staticNetwork: true, pollingInterval: 1000 })
-const wallet = Wallet.createRandom(provider)
 const { router, weth, pair } = live.uniswap
-const usdc = new Contract(live.usdc.ethereum, ['function balanceOf(address) view returns (uint256)', 'function symbol() view returns (string)', 'function transfer(address, uint256) returns (bool)', 'event Transfer(address indexed from, address indexed to, uint256 value)'], wallet)
-const uniswap = new Contract(router, ['function getAmountsOut(uint256, address[]) view returns (uint256[])', 'function swapExactETHForTokens(uint256, address[], address, uint256) payable returns (uint256[])'], wallet)
+const dollars = (wallet) => new Contract(live.usdc.ethereum, ['function balanceOf(address) view returns (uint256)', 'function symbol() view returns (string)', 'function transfer(address, uint256) returns (bool)', 'event Transfer(address indexed from, address indexed to, uint256 value)'], wallet)
+const exchange = (wallet) => new Contract(router, ['function getAmountsOut(uint256, address[]) view returns (uint256[])', 'function swapExactETHForTokens(uint256, address[], address, uint256) payable returns (uint256[])'], wallet)
 const step = (what) => console.log('ok  ' + what)
-
-await provider.send('verbatim_testMoney', [wallet.address])
-assert.equal(await provider.getBalance(wallet.address), parseEther('50'))
-step(`a new wallet holds ${formatEther(await provider.getBalance(wallet.address))} XLM`)
-assert.equal(await usdc.symbol(), 'USDC')
 
 const path = [weth, live.usdc.ethereum]
 const soon = () => Math.floor(Date.now() / 1000) + 1200
-for (const type of [0, 1, 2]) {
-  const [, offer] = await uniswap.getAmountsOut(parseEther('5'), path)
-  const before = await usdc.balanceOf(wallet.address)
-  const sent = await uniswap.swapExactETHForTokens(offer, path, wallet.address, soon(), { value: parseEther('5'), type, ...(type < 2 && { gasPrice: 0 }) })
-  const receipt = await sent.wait()
-  assert.equal(receipt.status, 1)
-  assert.equal((await usdc.balanceOf(wallet.address)) - before, offer)
-  assert(receipt.logs.some((l) => l.address === pair || l.address.toLowerCase() === pair))
-  step(`signature type ${type}: 5 XLM became ${formatUnits(offer, 7)} USDC, ${receipt.gasUsed} gas, ${receipt.logs.length} events`)
+
+async function funded() {
+  const wallet = Wallet.createRandom(provider)
+  await provider.send('verbatim_testMoney', [wallet.address])
+  assert.equal(await provider.getBalance(wallet.address), parseEther('50'))
+  return wallet
 }
 
-const shop = Wallet.createRandom().address
-const paid = await (await usdc.transfer(shop, 1000)).wait()
-const seen = await usdc.queryFilter(usdc.filters.Transfer(wallet.address, shop), paid.blockNumber, paid.blockNumber)
-assert.equal(seen.length, 1)
-assert.equal(seen[0].transactionHash, paid.hash)
-assert.equal(seen[0].args.value, 1000n)
-step('a payment is found again by searching the events')
+async function swaps(type, wallet) {
+  const [usdc, uniswap] = [dollars(wallet), exchange(wallet)]
+  const [, offer] = await uniswap.getAmountsOut(parseEther('5'), path)
+  const sent = await uniswap.swapExactETHForTokens((offer * 95n) / 100n, path, wallet.address, soon(), { value: parseEther('5'), type, ...(type < 2 && { gasPrice: 0 }) })
+  const receipt = await sent.wait()
+  const got = await usdc.balanceOf(wallet.address)
+  assert.equal(receipt.status, 1)
+  assert(got >= (offer * 95n) / 100n)
+  assert(receipt.logs.some((l) => l.address.toLowerCase() === pair.toLowerCase()))
+  step(`signature type ${type}: 5 XLM became ${formatUnits(got, 7)} USDC, ${receipt.gasUsed} gas, ${receipt.logs.length} events`)
+  return usdc
+}
 
-await assert.rejects(usdc.transfer(shop, 10n ** 15n), (e) => e.code === 'CALL_EXCEPTION' && /Not enough balance/.test(e.reason))
-await assert.rejects(wallet.sendTransaction({ to: shop, value: parseEther('5000'), gasLimit: 21000, gasPrice: 0, type: 0 }), (e) => e.code === 'INSUFFICIENT_FUNDS')
-await assert.rejects(wallet.sendTransaction({ to: shop, value: 1, nonce: 0, gasLimit: 21000, gasPrice: 0, type: 0 }), (e) => e.code === 'NONCE_EXPIRED')
-const forOther = await Wallet.createRandom().signTransaction({ to: shop, value: 1, nonce: 0, gasLimit: 21000, gasPrice: 0, type: 0, chainId: 1 })
-await assert.rejects(provider.broadcastTransaction(forOther), /invalid chain id/)
-step('mistakes are refused with the words Ethereum tools expect')
+async function payment(usdc, from) {
+  assert.equal(await usdc.symbol(), 'USDC')
+  const shop = Wallet.createRandom().address
+  const paid = await (await usdc.transfer(shop, 1000)).wait()
+  const seen = await usdc.queryFilter(usdc.filters.Transfer(from, shop), paid.blockNumber, paid.blockNumber)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].transactionHash, paid.hash)
+  assert.equal(seen[0].args.value, 1000n)
+  step('a payment is found again by searching the events')
+}
 
-const nonce = await wallet.getNonce()
-const both = await Promise.all([0, 1].map((i) => wallet.sendTransaction({ to: shop, value: parseEther('1'), nonce: nonce + i, gasLimit: 21000, gasPrice: 0, type: 0 }).then((t) => t.wait())))
-assert.deepEqual(both.map((r) => r.status), [1, 1])
-assert.equal(await provider.getBalance(shop), parseEther('2'))
-step('two payments sent at once both arrive')
+async function mistakes(wallet) {
+  const shop = Wallet.createRandom().address
+  const plain = { to: shop, value: 1, gasLimit: 21000, gasPrice: 0, type: 0 }
+  await assert.rejects(dollars(wallet).transfer(shop, 10n ** 15n), (e) => e.code === 'CALL_EXCEPTION' && /Not enough balance/.test(e.reason))
+  await assert.rejects(wallet.sendTransaction({ ...plain, value: parseEther('5000') }), (e) => e.code === 'INSUFFICIENT_FUNDS')
+  await assert.rejects(wallet.sendTransaction({ ...plain, nonce: 0 }), (e) => e.code === 'NONCE_EXPIRED')
+  await assert.rejects(provider.broadcastTransaction(await Wallet.createRandom().signTransaction({ ...plain, nonce: 0, chainId: 1 })), /invalid chain id/)
+  step('mistakes are refused with the words Ethereum tools expect')
+}
+
+async function together(wallet) {
+  const shop = Wallet.createRandom().address
+  const nonce = await wallet.getNonce()
+  const both = [0, 1].map((i) => wallet.sendTransaction({ to: shop, value: parseEther('1'), nonce: nonce + i, gasLimit: 21000, gasPrice: 0, type: 0 }).then((t) => t.wait()))
+  assert.deepEqual((await Promise.all(both)).map((r) => r.status), [1, 1])
+  assert.equal(await provider.getBalance(shop), parseEther('2'))
+  step('two payments sent at once both arrive')
+}
+
+await Promise.all(
+  [0, 1, 2].map(async (type) => {
+    const wallet = await funded()
+    const usdc = await swaps(type, wallet)
+    if (type === 0) await payment(usdc, wallet.address)
+    if (type === 1) await mistakes(wallet)
+    if (type === 2) await together(wallet)
+  }),
+)
 provider.destroy()
