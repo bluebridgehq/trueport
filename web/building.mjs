@@ -723,7 +723,11 @@ export class Building extends Painter {
       if (!a?.seen || !a.m) continue
       const [x, y] = this.look(a.m, a, a.lifts ? a.lifts[tag.floor] : 0, typeof tag.at === 'string' ? this.spots[tag.at] : tag.at)
       if (tag.room === 'build') tag.el.dataset.on = String(tag.floor === s.step)
-      tag.el.style.transform = `translate(${clamp(x - a.left, 0, a.w).toFixed(1)}px,${(y - a.top).toFixed(1)}px)`
+      const foot = clamp(x - a.left, 0, a.w)
+      tag.el.style.transform = `translate(${foot.toFixed(1)}px,${(y - a.top).toFixed(1)}px)`
+      // Near the edge of a narrow screen the words move aside, and the line under them stays where it points.
+      const half = tag.el.firstElementChild.offsetWidth / 2
+      tag.el.style.setProperty('--aside', `${half * 2 > a.w ? 0 : Math.round(clamp(foot, half, a.w - half) - foot)}px`)
     }
     if (this.moving || this.held) this.wake()
     else this.last = 0
