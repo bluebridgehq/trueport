@@ -123,6 +123,14 @@ impl<'r, 'e> Run<'r, 'e> {
         let (at, len) = (self.pop(), self.pop());
         self.reach(at, len)
     }
+
+    fn writable(&self) -> Next {
+        if self.call.read_only {
+            Err(Stop::Fail)
+        } else {
+            Ok(())
+        }
+    }
 }
 
 /// Copies from a source that is treated as if it had endless zeros after it.
@@ -342,6 +350,52 @@ fn store_byte(r: &mut Run) -> Next {
     Ok(())
 }
 
+fn slot_load(r: &mut Run) -> Next {
+    let key = r.pop();
+    let world = &mut r.machine.world;
+    let s = world.slot(r.call.account, key);
+    let value = world.slots[s].value;
+    let known = world.warm_slot(s);
+    r.charge(if known { gas::WARM } else { gas::COLD_SLOT })?;
+    r.put(value)
+}
+
+/// SSTORE, with the prices and refunds of EIP-2200, 2929 and 3529.
+fn slot_store(r: &mut Run) -> Next {
+    r.writable()?;
+    if r.gas <= gas::CALL_STIPEND {
+        return Err(Stop::Fail);
+    }
+    let (key, new) = (r.pop(), r.pop());
+    let world = &mut r.machine.world;
+    let i = world.slot(r.call.account, key);
+    let mut cost = if world.warm_slot(i) { 0 } else { gas::COLD_SLOT };
+    let (original, now) = (world.slots[i].original, world.slots[i].value);
+    cost += if new == now || original != now {
+        gas::WARM
+    } else if original.is_zero() {
+        20000
+    } else {
+        2900
+    };
+    if new != now {
+        world.refund += refund(original, now, new);
+        world.set_slot(i, new);
+    }
+    r.charge(cost)
+}
+
+fn refund(original: Word, now: Word, new: Word) -> i64 {
+    let mut back = 0;
+    if !original.is_zero() {
+        back += 4800 * (new.is_zero() as i64 - now.is_zero() as i64);
+    }
+    if original != now && original == new {
+        back += if original.is_zero() { 19900 } else { 2800 };
+    }
+    back
+}
+
 fn jump_to(r: &mut Run, to: Word) -> Next {
     match to.small() {
         Some(t) if t < 1 << 32 && r.code.can_jump_to(t as usize) => {
@@ -552,6 +606,8 @@ const fn table() -> [Instruction; 256] {
         0x51: load, 3, 1, 1;
         0x52: store, 3, 2, 0;
         0x53: store_byte, 3, 2, 0;
+        0x54: slot_load, 0, 1, 1;
+        0x55: slot_store, 0, 2, 0;
         0x56: jump, 8, 1, 0;
         0x57: jump_if, 10, 2, 0;
         0x58: position, 2, 0, 1;
