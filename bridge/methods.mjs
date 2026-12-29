@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { Transaction, getAddress, keccak256 } from 'ethers'
 import { scValToNative } from '@stellar/stellar-sdk'
 import { ask, bytes, courier, hex, live, maybe, number, payer, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
+import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
 import { another, replayState, startReplay } from './replays.mjs'
 
@@ -208,6 +209,25 @@ async function testMoney([address]) {
   }
 }
 
+/// Asks the contract to run a signed transaction without saving it, and says what it thought of it.
+async function attempt([raw]) {
+  if (typeof raw !== 'string' || !/^0x([0-9a-f]{2})+$/i.test(raw)) return { accepted: false, code: 1 }
+  try {
+    const r = await ask('execute', bytes(raw), await operator())
+    return { accepted: true, signer: hex(r.from) }
+  } catch (e) {
+    if (e.detail === undefined) throw e
+    return { accepted: false, code: e.code }
+  }
+}
+
+/// Whether what was put on Stellar is the contract that is on Ethereum, and what it says about itself.
+async function checkCopy([there, here]) {
+  if (![there, here].every((a) => typeof a === 'string' && isAddress(a))) throw problem('two addresses are needed', -32602)
+  const [compared, says] = await Promise.all([compare(there, here), answers(there, here).catch(() => [])])
+  return { ...compared, says }
+}
+
 const METHODS = {
   eth_chainId: () => quantity(live.chainId),
   net_version: () => String(live.chainId),
@@ -258,13 +278,17 @@ const METHODS = {
   /// Where a wallet's transaction ended up on Stellar.
   verbatim_transaction: ([h]) => {
     const t = known.get(h)
-    return t ? { waiting: t.waiting, failed: t.failed, ok: t.ok, signer: t.signer, stellar: t.stellar } : null
+    return t ? { waiting: t.waiting, failed: t.failed, ok: t.ok, signer: t.signer, stellar: t.stellar, created: t.created } : null
   },
   verbatim_testMoney: testMoney,
   /// Replays an Ethereum transaction on Stellar. The answer says how far it is, so ask again until it is done.
   verbatim_replay: startReplay,
   verbatim_replayState: replayState,
   verbatim_recentTransaction: another,
+  /// Finds a contract on Ethereum and the bytes that create it here. Sending those is up to the person's wallet.
+  verbatim_original: ([address]) => original(String(address)),
+  verbatim_checkCopy: checkCopy,
+  verbatim_attempt: attempt,
 }
 
 export async function answer(q) {
