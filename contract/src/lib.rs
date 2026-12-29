@@ -10,7 +10,8 @@ pub mod tx;
 pub mod word;
 pub mod world;
 
-use machine::{Block, Invalid, Machine, Rules};
+use alloc::vec::Vec;
+use machine::{Block, Invalid, Machine, Rules, Transaction};
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Bytes, BytesN, Env};
 use word::Word;
 use world::{keccak, to_vec, World};
@@ -91,6 +92,29 @@ fn receipt(e: &Env, m: &Machine, from: &[u8; 20], r: machine::Receipt) -> Receip
     }
 }
 
+/// A call that needs no Ethereum signature, such as a preview.
+fn call(e: &Env, from: [u8; 20], to: Option<BytesN<20>>, value: BytesN<32>, data: Bytes, save: bool) -> Result<Receipt, Error> {
+    let mut world = World::new(e, true);
+    let account = world.account(&from);
+    let nonce = world.accounts[account].nonce;
+    let mut m = Machine::new(e, world, here(e, [0; 20]));
+    let r = m.transact(Transaction {
+        from,
+        to: to.map(|a| a.to_array()),
+        nonce,
+        value: Word::from_bytes(&value.to_array()),
+        data: to_vec(&data),
+        gas_limit: MAX_GAS,
+        max_fee: Word::ZERO,
+        priority_fee: Word::ZERO,
+        access_list: Vec::new(),
+    })?;
+    if save {
+        m.world.save();
+    }
+    Ok(receipt(e, &m, &from, r))
+}
+
 #[contractimpl]
 impl Evm {
     /// Runs a transaction exactly as an Ethereum wallet signed it. Anyone may deliver it, and any fee
@@ -105,5 +129,10 @@ impl Evm {
         let r = m.transact(s.into_transaction(from))?;
         m.world.save();
         Ok(receipt(&e, &m, &from, r))
+    }
+
+    /// Shows what a call would do. Nothing is saved.
+    pub fn view(e: Env, from: BytesN<20>, to: Option<BytesN<20>>, value: BytesN<32>, data: Bytes) -> Result<Receipt, Error> {
+        call(&e, from.to_array(), to, value, data, false)
     }
 }
