@@ -12,6 +12,7 @@
     "prove": "node tools/prove.mjs",
     "replay": "node tools/replay.mjs",
     "swap": "node tools/uniswap.mjs swap",
+    "bring": "node tools/bring.mjs",
     "format": "prettier --write \"**/*.{mjs,css,html}\"",
     "format:check": "prettier --check \"**/*.{mjs,css,html}\""
   },
