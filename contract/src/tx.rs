@@ -3,6 +3,23 @@ use crate::word::Word;
 use crate::world::Address;
 use alloc::vec::Vec;
 
+pub struct SignedTx {
+    /// None for the oldest format, which did not say which network it was for.
+    pub chain_id: Option<u64>,
+    pub nonce: u64,
+    pub gas_limit: u64,
+    pub max_fee: Word,
+    pub priority_fee: Word,
+    pub to: Option<Address>,
+    pub value: Word,
+    pub data: Vec<u8>,
+    pub access_list: Vec<(Address, Vec<Word>)>,
+    /// The exact bytes the wallet hashed and signed.
+    pub signed_bytes: Vec<u8>,
+    pub signature: [u8; 64],
+    pub recovery_id: u32,
+}
+
 struct Item<'a> {
     list: bool,
     body: &'a [u8],
@@ -120,4 +137,73 @@ fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
 fn put_list(out: &mut Vec<u8>, body: &[u8]) {
     put_length(out, 0xc0, body.len());
     out.extend_from_slice(body);
+}
+
+pub fn parse(raw: &[u8]) -> Option<SignedTx> {
+    let first = *raw.first()?;
+    let kind = if first >= 0xc0 { 0 } else { first };
+    let (count, nonce_at) = match kind {
+        0 => (9, 0),
+        1 => (11, 1),
+        2 => (12, 1),
+        _ => return None,
+    };
+    let outer = item(raw, (kind > 0) as usize)?;
+    if !outer.list || outer.end != raw.len() {
+        return None;
+    }
+    let f = items(outer.body)?;
+    if f.len() != count {
+        return None;
+    }
+    let v = number(&f[count - 3])?;
+    let (chain_id, recovery_id) = if kind == 0 {
+        match v {
+            27 | 28 => (None, v - 27),
+            35.. => (Some((v - 35) / 2), (v - 35) % 2),
+            _ => return None,
+        }
+    } else {
+        (Some(number(&f[0])?), v)
+    };
+    if recovery_id > 1 {
+        return None;
+    }
+    let to_at = nonce_at + if kind == 2 { 4 } else { 3 };
+    let to = match f[to_at].body.len() {
+        0 => None,
+        20 if !f[to_at].list => Some(f[to_at].body.try_into().ok()?),
+        _ => return None,
+    };
+    if f[to_at + 2].list {
+        return None;
+    }
+    let mut body = outer.body[..f[count - 4].end].to_vec();
+    if let (0, Some(id)) = (kind, chain_id) {
+        put_number(&mut body, id);
+        body.extend_from_slice(&[0x80, 0x80]);
+    }
+    let mut signed_bytes = Vec::with_capacity(body.len() + 6);
+    if kind > 0 {
+        signed_bytes.push(kind);
+    }
+    put_list(&mut signed_bytes, &body);
+    let (tip, fee) = (word(&f[nonce_at + 1])?, word(&f[to_at - 2])?);
+    let mut signature = [0; 64];
+    signature[..32].copy_from_slice(&word(&f[count - 2])?.to_bytes());
+    signature[32..].copy_from_slice(&word(&f[count - 1])?.to_bytes());
+    Some(SignedTx {
+        chain_id,
+        nonce: number(&f[nonce_at])?,
+        gas_limit: number(&f[to_at - 1])?,
+        max_fee: fee,
+        priority_fee: tip,
+        to,
+        value: word(&f[to_at + 1])?,
+        data: f[to_at + 2].body.to_vec(),
+        access_list: if kind == 0 { Vec::new() } else { access_list(&f[to_at + 3])? },
+        signed_bytes,
+        signature,
+        recovery_id: recovery_id as u32,
+    })
 }
