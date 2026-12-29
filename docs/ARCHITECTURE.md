@@ -81,6 +81,11 @@ Everything is in the contract's own storage on Stellar.
 Only what changed is written back. Along with each contract's code we keep a map of the places it may jump to, so
 that is worked out once and not on every call.
 
+Some contracts write the time they were created into their own code. Then the hash is different every second, and
+Stellar only lets a transaction touch entries that were listed before it was sent. So `tools/clock.mjs` compares two
+trial runs one block apart, finds the numbers that moved, and lists the hashes for the next 20 seconds. This is done
+by whoever delivers the transaction, and the contract needs no exception for it.
+
 Stellar puts data away when nobody has paid to keep it, on the test network after 7 days. It is not lost: the next
 transaction that needs it can bring it back. Anyone may pay to keep any of it for longer, and `npm run renew` does
 that for everything the page and the checks use.
