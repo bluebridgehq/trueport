@@ -16,6 +16,7 @@ import {
   scValToNative,
   xdr,
 } from '@stellar/stellar-sdk'
+import { mayMove, moving, names } from './clock.mjs'
 
 const HERE = new URL('../deployment.json', import.meta.url)
 const ACCOUNT = new URL('../.account', import.meta.url)
@@ -25,6 +26,9 @@ server.httpClient.defaults.timeout = 15000
 export const live = existsSync(HERE) ? JSON.parse(readFileSync(HERE)) : {}
 export const record = (facts) => writeFileSync(HERE, JSON.stringify(Object.assign(live, facts), null, 2) + '\n')
 export const explorer = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`
+
+const MOST_COMPUTING = 400_000_000
+const PER_NAME = 60_000
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -154,8 +158,7 @@ export async function touches(fn, ...args) {
 }
 
 export async function codeIsStored(hash) {
-  const key = list([xdr.ScVal.scvSymbol('Code'), bytes(hash)])
-  return server.getContractData(live.contract, key, rpc.Durability.Persistent).then(
+  return server.getContractData(live.contract, codeKey(hash), rpc.Durability.Persistent).then(
     () => true,
     (e) => {
       if (e.code === 404) return false
@@ -164,9 +167,48 @@ export async function codeIsStored(hash) {
   )
 }
 
+const codeKey = (hash) => list([xdr.ScVal.scvSymbol('Code'), bytes(hash)])
+
+/// The code of every contract a trial run creates.
+function newCode({ stateChanges = [] }) {
+  const made = stateChanges.filter((c) => !c.before && c.after?.data.type === 'contractData').map((c) => c.after.data.contractData)
+  return made.filter((m) => scValToNative(m.key)?.[0] === 'Code').map((m) => Buffer.from(scValToNative(m.val)[0]))
+}
+
+// The trial run. If it creates a contract that seems to hold the time, we wait for the next block and run it again to see
+// what moves. `earlier` also remembers the run before a failure, for whatever that guess misses.
+async function rehearse(tx, earlier) {
+  for (let tries = 0; ; tries++) {
+    const s = await server.simulateTransaction(tx)
+    if (rpc.Api.isSimulationError(s)) throw refused(s.error)
+    const made = newCode(s)
+    // Somebody may have stored the very same code a moment ago, so one run can show less than the next.
+    if (earlier.made?.length !== made.length) Object.assign(earlier, { made, ledger: s.latestLedger })
+    const blocks = s.latestLedger - earlier.ledger
+    const ahead = blocks > 0 ? made.flatMap((code, n) => names(code, moving(earlier.made[n], code, blocks))) : []
+    if (ahead.length) allow(s, ahead)
+    if (blocks > 0 || tries === 20 || !made.some(mayMove)) return s
+    await sleep(1000)
+  }
+}
+
+/// Lets a transaction store code under any of these names. Listing them costs some computing the trial run did not count.
+function allow(s, hashes) {
+  const contract = Address.fromString(live.contract).toScAddress()
+  const durability = xdr.ContractDataDurability.persistent
+  const keys = hashes.map((h) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract, key: codeKey(h), durability })))
+  const { instructions, diskReadBytes, writeBytes } = s.transactionData.build().resources
+  s.transactionData
+    .setFootprint(s.transactionData.getReadOnly(), [...s.transactionData.getReadWrite(), ...keys])
+    .setResources(Math.min(Number(instructions) + hashes.length * PER_NAME, MOST_COMPUTING), Number(diskReadBytes), Number(writeBytes))
+  // Stellar gives back what is not used.
+  s.minResourceFee = String(BigInt(s.minResourceFee) * 2n + 2_000_000n)
+  s.transactionData.setResourceFee(s.minResourceFee)
+}
+
 // Another program may be using the same account, in which case Stellar asks us to come back later. It says the same about
 // a transaction that already went in, when only the answer to it got lost, so we look for that one before making another.
-async function offer(operation, key) {
+async function offer(operation, key, earlier) {
   let last
   for (let attempt = 0; attempt < 15; attempt++) {
     const account = await server.getAccount(key.publicKey())
@@ -175,8 +217,7 @@ async function offer(operation, key) {
       if ((await server.getTransaction(last.hash)).status !== 'NOT_FOUND') return last
     }
     const tx = build(account, operation)
-    const s = await server.simulateTransaction(tx)
-    if (rpc.Api.isSimulationError(s)) throw refused(s.error)
+    const s = await rehearse(tx, earlier)
     const ready = rpc.assembleTransaction(tx, s).build()
     ready.sign(key)
     const sent = await server.sendTransaction(ready)
@@ -208,9 +249,10 @@ async function outcome({ hash, turn }, key) {
 // An app may touch more once the clock has moved since the trial run. Uniswap does, right after someone else's trade.
 // Stellar then stops it and changes nothing, so it is safe to try again.
 async function deliver(operation, key) {
+  const earlier = {}
   let sent, r
   for (let failed = 0; ;) {
-    sent = await offer(operation, key)
+    sent = await offer(operation, key, earlier)
     r = await outcome(sent, key)
     if (r?.status === 'SUCCESS') break
     if (r?.status === 'NOT_FOUND' || (r && ++failed === 5)) throw new Error(`Stellar transaction ${sent.hash}: ${r.status}`)
