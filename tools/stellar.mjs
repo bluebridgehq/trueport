@@ -241,9 +241,9 @@ export async function extend(keys, ledgers) {
   return finish(await server.prepareTransaction(tx.build()), key)
 }
 
-/// Tops the paying account up when it runs low, with an account the test faucet fills and we empty.
-export async function refill(low = 3000n) {
-  const destination = (await payer()).publicKey()
+/// Tops one of our accounts up when it runs low, with an account the test faucet fills and we empty.
+export async function refill(account = payer, low = 3000n) {
+  const destination = (await account()).publicKey()
   if ((await server.getAccountEntry(destination)).balance > low * 10_000_000n) return false
   const extra = Keypair.random()
   await askFaucet(extra.publicKey())
@@ -265,12 +265,12 @@ const helper = (n) =>
     })
     return key
   })
-const lines = (...numbers) => numbers.map((n) => line(helper(n)))
-const workers = lines(1, 2, 3, 4)
-const couriers = lines(5, 6, 7, 8)
+const helpers = Array.from({ length: 9 }, (_, i) => helper(i + 1))
+const workers = helpers.slice(0, 4).map(line)
+const couriers = helpers.slice(4, 8).map(line)
 
 /// An account of its own for keeping the pool at the real price, so nobody waits for that.
-export const keeper = helper(9)
+export const keeper = helpers[8]
 export const keep = (
   (join) =>
   (fn, ...args) =>
@@ -281,3 +281,8 @@ export const keep = (
 export const work = (fn, ...args) => workers.reduce((a, b) => (b.waiting < a.waiting ? b : a))(call(fn, args))
 /// Delivers what an Ethereum address signed. One address always gets the same account, so its transactions stay in order.
 export const courier = (address, fn, ...args) => couriers[Number(BigInt(address) % 4n)](call(fn, args))
+
+/// Makes sure every account that pays exists and has enough.
+export async function refillAll() {
+  for (const account of [payer, ...helpers]) await refill(account)
+}
