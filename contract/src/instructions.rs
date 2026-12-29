@@ -91,6 +91,38 @@ impl<'r, 'e> Run<'r, 'e> {
         self.gas -= gas;
         Ok(())
     }
+
+    /// Makes a stretch of memory usable, charging for any growth.
+    #[inline]
+    pub fn reach(&mut self, at: Word, len: Word) -> Result<(usize, usize), Stop> {
+        if len.is_zero() {
+            return Ok((0, 0));
+        }
+        match (at.small(), len.small()) {
+            (Some(a), Some(l)) if a < 1 << 32 && l < 1 << 32 => {
+                let end = (a + l) as usize;
+                if end > self.memory.len() {
+                    self.grow(end)?;
+                }
+                Ok((a as usize, l as usize))
+            }
+            _ => Err(Stop::Fail),
+        }
+    }
+
+    #[inline(never)]
+    fn grow(&mut self, end: usize) -> Next {
+        let (old, new) = (self.memory.len() as u64 / 32, gas::words(end));
+        self.charge(gas::memory(new) - gas::memory(old))?;
+        self.memory.resize(new as usize * 32, 0);
+        Ok(())
+    }
+
+    #[inline(never)]
+    pub fn pop_range(&mut self) -> Result<(usize, usize), Stop> {
+        let (at, len) = (self.pop(), self.pop());
+        self.reach(at, len)
+    }
 }
 
 #[inline(always)]
@@ -187,6 +219,45 @@ fn leading_zeros(r: &mut Run) -> Next {
 
 fn drop_top(r: &mut Run) -> Next {
     r.pop();
+    Ok(())
+}
+
+fn load(r: &mut Run) -> Next {
+    let at = r.pop();
+    let (at, _) = r.reach(at, Word::new(32))?;
+    let w = match r.memory[at..].first_chunk() {
+        Some(b) => Word::from_bytes(b),
+        None => return Err(Stop::Fail),
+    };
+    r.put(w)
+}
+
+fn store(r: &mut Run) -> Next {
+    let (at, value) = (r.pop(), r.pop());
+    let (at, _) = r.reach(at, Word::new(32))?;
+    if let Some(b) = r.memory[at..].first_chunk_mut() {
+        *b = value.to_bytes();
+    }
+    Ok(())
+}
+
+fn store_byte(r: &mut Run) -> Next {
+    let (at, value) = (r.pop(), r.pop());
+    let (at, _) = r.reach(at, Word::ONE)?;
+    r.memory[at] = value.0[0] as u8;
+    Ok(())
+}
+
+fn memory_size(r: &mut Run) -> Next {
+    r.put_small(r.memory.len() as u64)
+}
+
+fn memory_copy(r: &mut Run) -> Next {
+    let (to, from, len) = (r.pop(), r.pop(), r.pop());
+    r.reach(if from.lt(&to) { to } else { from }, len)?;
+    let ((to, _), (from, len)) = (r.reach(to, len)?, r.reach(from, len)?);
+    r.charge(3 * gas::words(len))?;
+    r.memory.copy_within(from..from + len, to);
     Ok(())
 }
 
@@ -324,6 +395,11 @@ const fn table() -> [Instruction; 256] {
         0x1d: sar, 3, 2, 1;
         0x1e: leading_zeros, 5, 1, 1;
         0x50: drop_top, 2, 1, 0;
+        0x51: load, 3, 1, 1;
+        0x52: store, 3, 2, 0;
+        0x53: store_byte, 3, 2, 0;
+        0x59: memory_size, 2, 0, 1;
+        0x5e: memory_copy, 3, 3, 0;
         0x5f: push0, 2, 0, 1;
         0x60: push1, 3, 0, 1;
         0x61: push2, 3, 0, 1;
