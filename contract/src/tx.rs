@@ -1,7 +1,8 @@
 //! Reads the signed transactions that Ethereum wallets produce (legacy, EIP-2930 and EIP-1559).
 use crate::word::Word;
-use crate::world::Address;
+use crate::world::{keccak, Address};
 use alloc::vec::Vec;
+use soroban_sdk::{Bytes, BytesN, Env};
 
 pub struct SignedTx {
     /// None for the oldest format, which did not say which network it was for.
@@ -137,6 +138,17 @@ fn put_bytes(out: &mut Vec<u8>, b: &[u8]) {
 fn put_list(out: &mut Vec<u8>, body: &[u8]) {
     put_length(out, 0xc0, body.len());
     out.extend_from_slice(body);
+}
+
+impl SignedTx {
+    /// The address whose key made the signature. A signature that fits no key stops the transaction.
+    pub fn signer(&self, e: &Env) -> Address {
+        let digest = e.crypto().keccak256(&Bytes::from_slice(e, &self.signed_bytes));
+        let key = e
+            .crypto()
+            .secp256k1_recover(&digest, &BytesN::from_array(e, &self.signature), self.recovery_id);
+        Word::from_bytes(&keccak(e, &key.to_array()[1..])).to_address()
+    }
 }
 
 pub fn parse(raw: &[u8]) -> Option<SignedTx> {
