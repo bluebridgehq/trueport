@@ -268,4 +268,52 @@ impl<'a> World<'a> {
         };
         self.add_slot(account, key, stored.map_or(Word::ZERO, |v| Word::from_bytes(&v.to_array())))
     }
+
+    pub fn set_balance(&mut self, account: usize, value: Word) {
+        let a = &mut self.accounts[account];
+        self.journal.push(Undo::Balance(account, a.balance));
+        a.balance = value;
+        a.changed = true;
+    }
+
+    pub fn set_nonce(&mut self, account: usize, value: u64) {
+        let a = &mut self.accounts[account];
+        self.journal.push(Undo::Nonce(account, a.nonce));
+        a.nonce = value;
+        a.changed = true;
+    }
+
+    pub fn set_code(&mut self, account: usize, code: Vec<u8>) {
+        self.journal.push(Undo::Code(account));
+        let hash = keccak(self.env, &code);
+        let a = &mut self.accounts[account];
+        a.code_hash = if code.is_empty() { [0; 32] } else { hash };
+        a.code = Some(Rc::new(Code::new(code)));
+        a.changed = true;
+    }
+
+    pub fn set_slot(&mut self, slot: usize, value: Word) {
+        let s = &mut self.slots[slot];
+        self.journal.push(Undo::Slot(slot, s.value));
+        s.value = value;
+    }
+
+    pub fn mark_created(&mut self, account: usize) {
+        self.journal.push(Undo::Created(account));
+        self.accounts[account].created = true;
+    }
+
+    /// Moves test ether between accounts. Returns false if the sender cannot cover it.
+    pub fn transfer(&mut self, from: usize, to: usize, value: Word) -> bool {
+        if value.is_zero() {
+            return true;
+        }
+        let have = self.accounts[from].balance;
+        if have.lt(&value) {
+            return false;
+        }
+        self.set_balance(from, have.sub(value));
+        self.set_balance(to, self.accounts[to].balance.add(value));
+        true
+    }
 }
