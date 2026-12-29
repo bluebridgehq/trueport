@@ -2,7 +2,7 @@
 //! Every change is written to a journal first, so a failed call can be undone exactly.
 use crate::word::Word;
 use alloc::{rc::Rc, vec, vec::Vec};
-use soroban_sdk::{contracttype, Bytes, BytesN, Env};
+use soroban_sdk::{contracttype, symbol_short, Bytes, BytesN, Env};
 
 pub type Address = [u8; 20];
 
@@ -410,6 +410,44 @@ impl<'a> World<'a> {
             for s in self.slots.iter_mut().filter(|s| s.account == i) {
                 s.value = Word::ZERO;
             }
+        }
+    }
+
+    /// Writes what changed to Stellar storage and publishes the logs as events.
+    pub fn save(&self) {
+        let e = self.env;
+        let store = e.storage().persistent();
+        for (i, a) in self.accounts.iter().enumerate().filter(|(_, a)| a.changed) {
+            let key = Key::Account(BytesN::from_array(e, &a.address));
+            if self.is_empty(i) {
+                store.remove(&key);
+                continue;
+            }
+            if let (Some(code), true) = (&a.code, a.created) {
+                store_code(e, code);
+            }
+            let hash = BytesN::from_array(e, &a.code_hash);
+            store.set(&key, &StoredAccount(BytesN::from_array(e, &a.balance.to_bytes()), a.nonce, hash));
+        }
+        for s in self.slots.iter().filter(|s| s.value != s.original) {
+            let address = BytesN::from_array(e, &self.accounts[s.account].address);
+            let key = Key::Slot(address, BytesN::from_array(e, &s.key.to_bytes()));
+            if s.value.is_zero() {
+                store.remove(&key);
+            } else {
+                store.set(&key, &BytesN::from_array(e, &s.value.to_bytes()));
+            }
+        }
+        for l in &self.logs {
+            let mut topics = soroban_sdk::Vec::<BytesN<32>>::new(e);
+            for t in &l.topics {
+                topics.push_back(BytesN::from_array(e, &t.to_bytes()));
+            }
+            #[allow(deprecated)]
+            e.events().publish(
+                (symbol_short!("log"), BytesN::from_array(e, &l.address), topics),
+                Bytes::from_slice(e, &l.data),
+            );
         }
     }
 }
