@@ -105,7 +105,12 @@ export async function replay(hash, tell = () => {}) {
     contracts: [...c.state.accounts.values()].filter((a) => a.code !== '0x').length,
     ethereum: summary(c.expected),
   }
-  const control = () => c.control().catch((x) => ({ problem: x.message }))
+  // Only Ethereum refusing the transaction counts as an answer. A node that is busy or has forgotten the block proves nothing.
+  const control = () =>
+    c.control().catch((x) => {
+      if (x.why || !/nonce|funds/i.test(x.message)) throw x
+      return { problem: x.message }
+    })
   try {
     await complete(c, tell)
   } catch (e) {
