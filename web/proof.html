@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- head -->
+    <title>Proof: Verbatim</title>
+    <meta name="description" content="Random transactions from Ethereum, run again on Stellar. Every result is here, good or bad." />
+    <script type="module" src="proof.mjs"></script>
+  </head>
+  <body>
+    <!-- header -->
+    <main class="own">
+      <section class="wide city">
+        <div class="say">
+          <h1>Every result, good or bad.</h1>
+          <p class="lead">
+            We took <span id="how-many">real</span> transactions from Ethereum at random, minutes after they happened, and tried each one again on Stellar.
+            <span class="blocks">Each block is one of them. The taller it is, the more work it did.</span>
+          </p>
+        </div>
+        <div class="picks" data-wrap role="group" aria-label="Show only one kind of result" id="kinds"></div>
+        <p id="kind-says" aria-live="polite"></p>
+        <div class="room" data-room="field">
+          <span class="tag" data-at="picked" id="flag" hidden><span id="flag-says"></span></span>
+        </div>
+        <p class="picked blocks" id="picked" aria-live="polite">Point at a block to see what it was. Press it to keep it here.</p>
+        <details id="list">
+          <summary>See them as a list</summary>
+          <div class="box">
+            <table class="num">
+              <thead>
+                <tr>
+                  <th scope="col">On Ethereum</th>
+                  <th scope="col">What it was</th>
+                  <th scope="col">Gas</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">On Stellar</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </details>
+        <p><a href="replays.csv" download="verbatim-replays.csv">Download the results as a file</a></p>
+      </section>
+
+      <section class="wide questions">
+        <div class="say">
+          <h2>The other tests.</h2>
+          <p>Ethereum publishes its own test cases, so that anyone who builds something like this can check their work. We ran those too.</p>
+        </div>
+        <div class="box">
+          <table class="num">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 50%">What was tested</th>
+                <th scope="col" style="width: 20%">Result</th>
+                <th scope="col">Compared with</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Ethereum's official test cases</th>
+                <td>628 of 628</td>
+                <td>The official answers</td>
+              </tr>
+              <tr>
+                <th scope="row">Built in helpers, such as signature checks and hashes</th>
+                <td>146 of 146</td>
+                <td>A real Ethereum node</td>
+              </tr>
+              <tr>
+                <th scope="row">Mistakes put into the engine on purpose</th>
+                <td>12 of 12 caught</td>
+                <td>Our own tests</td>
+              </tr>
+              <tr>
+                <th scope="row">XLM, tokens and price feeds, in normal use and under attack</th>
+                <td>12 of 12</td>
+                <td>Our own tests</td>
+              </tr>
+              <tr>
+                <th scope="row">Signed swaps and payments, each changed by a single bit</th>
+                <td>3,560 tried, and the signer's money never moved</td>
+                <td>Our own tests</td>
+              </tr>
+              <tr>
+                <th scope="row">Real transactions, saved with everything they started from</th>
+                <td>29 of 29</td>
+                <td>Ethereum's own record</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="wide questions">
+        <div class="say">
+          <h2>What is on Stellar now.</h2>
+          <p>Uniswap was created here from the same bytes as on Ethereum, one piece at a time.</p>
+          <p class="long">
+            The contract that runs it all is
+            <a href="https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA" target="_blank" rel="noopener"
+              >CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA</a
+            >
+          </p>
+        </div>
+        <div class="box">
+          <table class="num">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 46%">What happened on Stellar</th>
+                <th scope="col" style="width: 34%">Details</th>
+                <th scope="col" style="width: 20%">Open it</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">WETH created from its original bytes</th>
+                <td>3,124 bytes</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/937812ae137dfe784296a588d904a4cb21a0137adf8e8875e61597eb13321c5e"
+                    target="_blank"
+                    rel="noopener"
+                    >937812ae</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Uniswap factory created</th>
+                <td>13,859 bytes</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/06788507890656e4838220b05d74d84acedea6a47328871e0f201f520a80067e"
+                    target="_blank"
+                    rel="noopener"
+                    >06788507</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Uniswap router created</th>
+                <td>21,943 bytes</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/42fd4dc1d014f893ebf99f8fa9fd9bc6ba40640bf1c0fd375a9b1f5c4f6f5623"
+                    target="_blank"
+                    rel="noopener"
+                    >42fd4dc1</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">XLM and USDC pool opened</th>
+                <td>At the price from Stellar's feed</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/2f09eb84ab851b85082602324b922a0afb5b829ace64275f5a8adefcbca1d2e1"
+                    target="_blank"
+                    rel="noopener"
+                    >2f09eb84</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">A Stellar account swapped 10 XLM</th>
+                <td>1.0989703 USDC received</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/a6651b22875c84b45300a484ecd353fe825486cd70c9df526c83f1841bd43146"
+                    target="_blank"
+                    rel="noopener"
+                    >a6651b22</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">That USDC taken out to the Stellar account</th>
+                <td>Back as ordinary Stellar USDC</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e"
+                    target="_blank"
+                    rel="noopener"
+                    >964d5cf5</a
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">An Ethereum key swapped 10 XLM</th>
+                <td>1.0412 USDC received</td>
+                <td>
+                  <a
+                    href="https://stellar.expert/explorer/testnet/tx/64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf"
+                    target="_blank"
+                    rel="noopener"
+                    >64e5eb10</a
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>

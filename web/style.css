@@ -635,17 +635,39 @@ input[type='range'] {
 .ask input::placeholder {
   color: #656a92;
 }
-.ask .go {
+.ask button {
   min-height: 48px;
 }
-.facts {
+.more {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px 48px;
-  padding-top: 40px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 40px 56px;
+  padding-top: 112px;
 }
-.folds {
-  grid-column: 1/-1;
+.more ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.more li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 4px 48px;
+  padding: 26px 0;
+  border-top: 1px solid #c0c8e4;
+}
+.more li:last-child {
+  border-bottom: 1px solid #c0c8e4;
+}
+.more li > :last-child {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  justify-self: end;
+}
+.more .ask {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
 }
 .stack {
   display: flex;
@@ -701,7 +723,7 @@ tbody th {
   padding-top: 112px;
 }
 .build h2,
-.questions h2 {
+:is(.questions, .more) h2 {
   font-size: clamp(31px, 3.4vw, 44px);
 }
 pre {
@@ -804,6 +826,40 @@ details p {
   border-radius: 8px 8px 0 0;
 }
 /* The pages that do one thing each. */
+.city {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 40px;
+}
+.city .say {
+  max-width: 760px;
+}
+.city .room {
+  height: clamp(480px, 78vh, 700px);
+  margin: -8px 0;
+}
+.city .tag {
+  z-index: 1;
+}
+.picks [data-kind]:not([data-kind='']):before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 9px;
+  border-radius: 4px;
+  background: var(--dot);
+  box-shadow: 0 0 0 1.5px #1b1f4e;
+  vertical-align: -1px;
+}
+.picked {
+  min-height: 54px;
+}
+.city td,
+.city th {
+  white-space: nowrap;
+}
 .own h1 {
   font-size: clamp(40px, 4.7vw, 64px);
   line-height: 1.02;
@@ -974,7 +1030,7 @@ details p {
     box-shadow: inset 3px 0 #ff5b45;
     border-radius: 0;
   }
-  :is(.hero, .why, .who, .try, .proof, .facts, .build, .questions, .foot .wide) {
+  :is(.hero, .why, .who, .try, .proof, .more, .more li, .build, .questions, .foot .wide) {
     grid-template-columns: minmax(0, 1fr);
   }
   .hero {
@@ -1073,9 +1129,21 @@ details p {
   .own .try:first-child {
     padding-top: 20px;
   }
-  .facts {
-    gap: 16px;
-    padding-top: 28px;
+  .city .room {
+    height: 74vw;
+    margin: 0;
+  }
+  .more {
+    gap: 24px;
+    padding-top: 72px;
+  }
+  .more li {
+    gap: 6px;
+  }
+  .more li > :last-child {
+    grid-area: auto;
+    justify-self: start;
+    margin-top: 10px;
   }
   .box table:not(.both) {
     min-width: 640px;
@@ -1211,7 +1279,7 @@ details p {
   }
 }
 /* Without 3D the page still reads from top to bottom. */
-[data-flat] :is(.stage, .room) {
+[data-flat] :is(.stage, .room, .blocks) {
   display: none;
 }
 [data-flat] :is(.hero, .why, .try, .proof, .pin > .wide) {
