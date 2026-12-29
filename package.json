@@ -20,5 +20,8 @@
   },
   "devDependencies": {
     "prettier": "3.10.3"
+  },
+  "overrides": {
+    "axios": "^1.23.0"
   }
 }
