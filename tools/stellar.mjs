@@ -19,7 +19,9 @@ import {
 
 const HERE = new URL('../deployment.json', import.meta.url)
 const ACCOUNT = new URL('../.account', import.meta.url)
-export const server = new rpc.Server(process.env.STELLAR_RPC ?? 'https://soroban-testnet.stellar.org')
+const NODE = process.env.STELLAR_RPC ?? 'https://soroban-testnet.stellar.org'
+export const server = new rpc.Server(NODE, { allowHttp: NODE.startsWith('http://localhost') })
+server.httpClient.defaults.timeout = 15000
 export const live = existsSync(HERE) ? JSON.parse(readFileSync(HERE)) : {}
 export const record = (facts) => writeFileSync(HERE, JSON.stringify(Object.assign(live, facts), null, 2) + '\n')
 export const explorer = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`
@@ -31,15 +33,31 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const BUSY = /queue full|retry later|status code (429|50[234])/i
 const CUT_OFF = /fetch failed|network|timeout|timed out|socket|ECONN|EAI_AGAIN/i
 const post = server.httpClient.post.bind(server.httpClient)
+
+// The public address is several nodes, and one can be a block or two behind. Once we know of something in a block, an
+// answer from before that block is out of date, so we ask again.
+let newest = 0
+export const reached = (ledger) => {
+  if (ledger > newest) newest = ledger
+}
+function outOfDate({ result, error }) {
+  const at = result?.latestLedger ?? result?.sequence ?? /(?:latest ledger: |range: \d+ - )(\d+)/.exec(error?.message)?.[1]
+  return Number(at) < newest
+}
+
 server.httpClient.post = async (...question) => {
-  for (let wait = 500; ; wait *= 2) {
+  const sending = question[1]?.method === 'sendTransaction'
+  for (let wait = 500, late = 0; ;) {
     const [answer, failure] = await post(...question).then(
       (r) => [r, r.data?.error],
       (e) => [null, e],
     )
     const cut = !answer && CUT_OFF.test(failure.message)
-    if (failure && wait <= 8000 && (cut || BUSY.test(failure.message))) await sleep(wait * (1 + Math.random()))
-    else if (answer) return answer
+    if (answer && !sending && outOfDate(answer.data) && late++ < 20) await sleep(700)
+    else if ((cut || BUSY.test(failure?.message)) && wait <= 8000) {
+      await sleep(wait * (1 + Math.random()))
+      wait *= 2
+    } else if (answer) return answer
     else throw cut ? new Error("Stellar's test network is not answering, please try again") : failure
   }
 }
@@ -75,6 +93,8 @@ export const fields = (values) =>
 async function askFaucet(address) {
   const r = await fetch('https://friendbot.stellar.org/?addr=' + address, { signal: AbortSignal.timeout(30000) })
   if (!r.ok) throw new Error(`Stellar's test faucet answered ${r.status}`)
+  const { hash } = await r.json()
+  reached((await server.pollTransaction(hash, { attempts: 30, sleepStrategy: () => 1000 })).ledger)
 }
 
 // Remembers the answer, but not a failure.
@@ -189,9 +209,11 @@ async function deliver(operation, key) {
     if (r?.status === 'NOT_FOUND' || (r && ++failed === 5)) throw new Error(`Stellar transaction ${sent.hash}: ${r.status}`)
   }
   const { hash, used } = sent
+  reached(r.ledger)
   return {
     hash,
     ledger: r.ledger,
+    events: r.events.contractEventsXdr.flat(),
     value: r.returnValue && scValToNative(r.returnValue),
     cpu: Number(used.instructions),
     fee: Number(r.resultXdr.feeCharged) / 1e7,
@@ -228,6 +250,7 @@ async function finish(ready, key) {
   const { hash } = await server.sendTransaction(ready)
   const r = await server.pollTransaction(hash, { attempts: 60, sleepStrategy: () => 1000 })
   if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${hash}: ${r.status}`)
+  reached(r.ledger)
   return { hash, fee: Number(r.resultXdr.feeCharged) / 1e7 }
 }
 

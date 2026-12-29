@@ -5,7 +5,7 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { Transaction, getAddress, keccak256 } from 'ethers'
 import { scValToNative } from '@stellar/stellar-sdk'
-import { ask, bytes, courier, hex, live, maybe, number, payer, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
+import { ask, bytes, courier, hex, live, maybe, number, payer, reached, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
 import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
 import { allowed } from './limits.mjs'
@@ -50,6 +50,7 @@ async function ledger(at) {
   const latest = await server.getLatestLedger()
   const n = at === undefined || /^(latest|pending|safe|finalized)$/.test(at) ? latest.sequence : Number(at)
   if (n > latest.sequence) return null
+  reached(n)
   const { ledgers } = await server.getLedgers({ startLedger: n, pagination: { limit: 1 } })
   return ledgers[0] ?? null
 }
@@ -90,10 +91,10 @@ function ethereumLog(topics, data, place) {
 
 async function deliver(raw, t) {
   const r = await courier(t.from, 'execute', bytes(raw), await operator())
-  const l = await ledger(r.ledger)
-  const place = { blockNumber: quantity(r.ledger), blockHash: '0x' + l.hash, transactionHash: t.hash }
-  const events = (await server.getTransaction(r.hash)).events.contractEventsXdr.flat()
-  const logs = events.map((e) => ethereumLog(e.body.v0.topics, e.body.v0.data, place)).filter(Boolean)
+  // It has happened by now, so a question that fails after this must not make it look lost.
+  const l = await ledger(r.ledger).catch(() => null)
+  const place = { blockNumber: quantity(r.ledger), blockHash: l ? '0x' + l.hash : EMPTY, transactionHash: t.hash }
+  const logs = r.events.map((e) => ethereumLog(e.body.v0.topics, e.body.v0.data, place)).filter(Boolean)
   logs.forEach((log, i) => (log.logIndex = quantity(i)))
   return {
     ...t,
@@ -177,6 +178,7 @@ async function logs([f]) {
   const { oldestLedger } = await server.getHealth()
   first = Math.max(first, oldestLedger)
   if (first > last) return []
+  reached(last)
   const addresses = f.address ? [f.address].flat().map((a) => a.toLowerCase()) : null
   const topics = (addresses ?? ['*']).slice(0, 5).map((a) => [symbol('log').toXDR('base64'), a === '*' ? '*' : bytes(a).toXDR('base64'), '*'])
   const found = []

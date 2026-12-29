@@ -30,6 +30,7 @@ const exchange = (wallet) =>
   )
 const step = (what) => console.log('ok  ' + what)
 
+const PATIENCE = 90_000
 const path = [weth, live.usdc.ethereum]
 const soon = () => Math.floor(Date.now() / 1000) + 1200
 
@@ -48,7 +49,7 @@ async function swaps(type, wallet) {
     type,
     ...(type < 2 && { gasPrice: 0 }),
   })
-  const receipt = await sent.wait()
+  const receipt = await sent.wait(1, PATIENCE)
   const got = await usdc.balanceOf(wallet.address)
   assert.equal(receipt.status, 1)
   assert(got >= (offer * 95n) / 100n)
@@ -64,8 +65,8 @@ async function swapsBack(usdc, wallet) {
   const least = ((await uniswap.getAmountsOut(all, there))[1] * 95n) / 100n
   const trade = [all, least, there, wallet.address, soon()]
   await assert.rejects(uniswap.swapExactTokensForETH(...trade), (e) => e.code === 'CALL_EXCEPTION')
-  await (await usdc.approve(router, all)).wait()
-  await (await uniswap.swapExactTokensForETH(...trade)).wait()
+  await (await usdc.approve(router, all)).wait(1, PATIENCE)
+  await (await uniswap.swapExactTokensForETH(...trade)).wait(1, PATIENCE)
   const got = (await provider.getBalance(wallet.address)) - before
   assert.equal(await usdc.balanceOf(wallet.address), 0n)
   assert(got >= least)
@@ -75,7 +76,7 @@ async function swapsBack(usdc, wallet) {
 async function payment(usdc, from) {
   assert.equal(await usdc.symbol(), 'USDC')
   const shop = Wallet.createRandom().address
-  const paid = await (await usdc.transfer(shop, 1000)).wait()
+  const paid = await (await usdc.transfer(shop, 1000)).wait(1, PATIENCE)
   const seen = await usdc.queryFilter(usdc.filters.Transfer(from, shop), paid.blockNumber, paid.blockNumber)
   assert.equal(seen.length, 1)
   assert.equal(seen[0].transactionHash, paid.hash)
@@ -97,7 +98,7 @@ async function together(wallet) {
   const shop = Wallet.createRandom().address
   const nonce = await wallet.getNonce()
   const both = [0, 1].map((i) =>
-    wallet.sendTransaction({ to: shop, value: parseEther('1'), nonce: nonce + i, gasLimit: 21000, gasPrice: 0, type: 0 }).then((t) => t.wait()),
+    wallet.sendTransaction({ to: shop, value: parseEther('1'), nonce: nonce + i, gasLimit: 21000, gasPrice: 0, type: 0 }).then((t) => t.wait(1, PATIENCE)),
   )
   assert.deepEqual(
     (await Promise.all(both)).map((r) => r.status),
