@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node bridge/server.mjs",
+    "prove": "node tools/prove.mjs",
     "replay": "node tools/replay.mjs",
     "swap": "node tools/uniswap.mjs swap",
     "format": "prettier --write \"**/*.{mjs,css,html}\"",
