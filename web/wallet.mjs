@@ -1,0 +1,146 @@
+// Talks to the contract through /rpc, and to the person's wallet.
+export const RPC = location.origin + '/rpc'
+export const CHAIN = '0x778f87'
+const NETWORK = {
+  chainId: CHAIN,
+  chainName: 'Verbatim on Stellar (test)',
+  rpcUrls: [RPC],
+  nativeCurrency: { name: 'XLM', symbol: 'XLM', decimals: 18 },
+}
+const CALLS = { balanceOf: '0x70a08231', getReserves: '0x0902f1ac', getAmountsOut: '0xd06ca61f', swapExactETHForTokens: '0x7ff36ab5' }
+
+export const live = await fetch('/deployment.json').then((r) => r.json())
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+const same = (a, b) => a?.toLowerCase() === b?.toLowerCase()
+const word = (v) => BigInt(v).toString(16).padStart(64, '0')
+const words = (h) =>
+  h
+    .slice(2)
+    .match(/.{64}/g)
+    .map((w) => BigInt('0x' + w))
+const path = () => word(2) + word(live.uniswap.weth) + word(live.usdc.ethereum)
+const wei = (xlm) => BigInt(Math.round(xlm * 1e7)) * 10n ** 11n
+
+export async function rpc(method, params = []) {
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+  const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body }).catch(() => null)
+  if (!r?.ok) throw new Error("This site isn't answering right now. Please try again in a moment.")
+  const { error, result } = await r.json()
+  if (error) throw Object.assign(new Error(error.message), error)
+  return result
+}
+const read = async (to, data) => words(await rpc('eth_call', [{ to, data }, 'latest']))
+
+/// What the pool holds, in XLM and USDC.
+export async function pool() {
+  const [xlm, usdc] = await read(live.uniswap.pair, CALLS.getReserves)
+  return [Number(xlm) / 1e18, Number(usdc) / 1e7]
+}
+
+const found = []
+addEventListener('eip6963:announceProvider', (e) => found.push(e.detail))
+dispatchEvent(new Event('eip6963:requestProvider'))
+
+let provider
+let listening
+export let me = null
+export let temporary = false
+export const hasMetaMask = () => found.some((p) => /^io\.metamask/.test(p.info.rdns)) || !!window.ethereum
+
+async function choose() {
+  await provider.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] })
+  return (await provider.request({ method: 'eth_accounts' }))[0]
+}
+
+async function onNetwork() {
+  if ((await provider.request({ method: 'eth_chainId' })) === CHAIN) return
+  try {
+    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN }] })
+  } catch (e) {
+    if (e.code === 4001) throw e
+    await provider.request({ method: 'wallet_addEthereumChain', params: [NETWORK] })
+  }
+}
+
+/// Connects MetaMask. `changed` hears about it when the person picks another account there.
+export async function connect(changed) {
+  const wanted = found.find((p) => /^io\.metamask/.test(p.info.rdns))?.provider ?? window.ethereum
+  if (!wanted) throw new Error("MetaMask isn't in this browser. Open this page where you use it, or try a temporary wallet.")
+  if (listening !== wanted) {
+    listening = wanted
+    wanted.on?.('accountsChanged', ([account]) => {
+      if (provider !== wanted || temporary) return
+      me = account ?? null
+      changed()
+    })
+  }
+  const before = provider
+  provider = wanted
+  try {
+    const account = await choose()
+    await onNetwork()
+    me = account
+    temporary = false
+  } catch (e) {
+    // They said no, so whatever they were using before still works.
+    provider = before
+    throw e
+  }
+}
+
+/// A wallet made in this page, for someone without MetaMask. It is gone when the tab is closed.
+export async function useTemporary() {
+  const { makeWallet } = await import('./temporary.mjs')
+  provider = makeWallet(rpc, CHAIN)
+  ;[me] = await provider.request({ method: 'eth_accounts' })
+  temporary = true
+}
+
+export async function balances() {
+  const [xlm, [usdc]] = await Promise.all([rpc('eth_getBalance', [me, 'latest']), read(live.usdc.ethereum, CALLS.balanceOf + word(me))])
+  return { xlm: Number(BigInt(xlm)) / 1e18, usdc: Number(usdc) / 1e7 }
+}
+
+export const getTestMoney = () => rpc('verbatim_testMoney', [me])
+
+/// Swaps XLM for USDC through the original Uniswap router. Resolves to the Stellar transaction that did it.
+export async function swap(xlm, tell) {
+  const [account] = await provider.request({ method: 'eth_accounts' })
+  if (!same(account, me)) me = account ?? (await choose())
+  await onNetwork()
+  const offered = (await read(live.uniswap.router, CALLS.getAmountsOut + word(wei(xlm)) + word(64) + path())).at(-1)
+  const until = Math.floor(Date.now() / 1000) + 1200
+  const data = CALLS.swapExactETHForTokens + word((offered * 98n) / 100n) + word(128) + word(me) + word(until) + path()
+  const transaction = { from: me, to: live.uniswap.router, value: '0x' + wei(xlm).toString(16), data }
+  const send = () => provider.request({ method: 'eth_sendTransaction', params: [transaction] })
+  tell(temporary ? 'Signing it.' : 'Waiting for you in MetaMask.')
+  const hash = await send().catch(async (e) => {
+    // MetaMask sometimes forgets which account it allowed.
+    if (e?.code !== 4100) throw e
+    tell('MetaMask needs you to pick the account again.')
+    transaction.from = me = await choose()
+    return send()
+  })
+  tell('Signed. Stellar is checking it, which takes a few seconds.')
+  for (let i = 0; i < 90; i++) {
+    const t = await rpc('verbatim_transaction', [hash])
+    if (t && !t.waiting) {
+      if (t.failed) throw new Error(t.failed)
+      if (!t.ok) throw new Error('Uniswap refused the swap, because the price moved. Please try again.')
+      if (!same(t.signer, me)) throw new Error('The contract found a different signer: ' + t.signer)
+      return t.stellar
+    }
+    await sleep(1000)
+  }
+  throw new Error('Stellar has not answered yet. Your balance will show it when it does.')
+}
+
+/// Turns an error into something a person can act on.
+export function explain(e) {
+  if (e?.code === 4001) return 'You cancelled it in MetaMask. Press the button to try again.'
+  if (e?.code === -32002) return 'MetaMask is already waiting for you. Open it from your browser bar.'
+  const text = e?.data?.message || e?.message || String(e)
+  if (/nonce/i.test(text) && !temporary)
+    return 'MetaMask remembers an older version of this test network. In MetaMask open Settings, then Developer tools (or Advanced), choose "Clear activity tab data", and try again.'
+  return text
+}
