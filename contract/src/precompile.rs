@@ -1,9 +1,13 @@
 //! Ethereum's built in helper contracts, mapped to Stellar's own crypto functions where they exist.
 //! Not supported: Blake2 (9), blob proofs (10) and BLS (11 and up). Calling those fails.
 use crate::machine::Rules;
-use crate::world::Address;
+use crate::word::Word;
+use crate::world::{keccak, Address};
 use alloc::{vec, vec::Vec};
-use soroban_sdk::{Bytes, Env};
+use soroban_sdk::{Bytes, BytesN, Env};
+
+const SECP_N: Word = Word([0xbfd25e8cd0364141, 0xbaaedce6af48a03b, 0xfffffffffffffffe, u64::MAX]);
+const SECP_P: Word = Word([0xfffffffefffffc2f, u64::MAX, u64::MAX, u64::MAX]);
 
 fn number(address: &Address) -> u64 {
     if address[..18] == [0; 18] {
@@ -26,6 +30,7 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
     }
     let words = (data.len() as u64).div_ceil(32);
     let price = match number(address) {
+        1 => 3000,
         2 => 60 + 12 * words,
         3 => 600 + 120 * words,
         4 => 15 + 3 * words,
@@ -36,11 +41,65 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
     }
     *gas -= price;
     Some(match number(address) {
+        1 => Some(recover(e, data)),
         2 => Some(e.crypto().sha256(&Bytes::from_slice(e, data)).to_array().to_vec()),
         3 => Some(ripemd160(data)),
         4 => Some(data.to_vec()),
         _ => None,
     })
+}
+
+/// 32 bytes of input, with zeros past the end.
+fn part(data: &[u8], at: usize) -> [u8; 32] {
+    let mut b = [0; 32];
+    if at < data.len() {
+        let n = (data.len() - at).min(32);
+        b[..n].copy_from_slice(&data[at..at + n]);
+    }
+    b
+}
+
+fn word(data: &[u8], at: usize) -> Word {
+    Word::from_bytes(&part(data, at))
+}
+
+/// Finds who signed a message. Stellar stops the whole transaction on a bad signature while
+/// Ethereum answers with nothing, so bad ones have to be spotted first.
+fn recover(e: &Env, data: &[u8]) -> Vec<u8> {
+    let (v, r, s) = (word(data, 32), word(data, 64), word(data, 96));
+    let mut parity = match v.small() {
+        Some(27) => 0,
+        Some(28) => 1,
+        _ => return Vec::new(),
+    };
+    let bad = |x: &Word| x.is_zero() || !x.lt(&SECP_N);
+    if bad(&r) || bad(&s) || !is_curve_x(r) {
+        return Vec::new();
+    }
+    let other = SECP_N.sub(s);
+    let mut low = s;
+    if other.lt(&s) {
+        low = other;
+        parity ^= 1;
+    }
+    let mut signature = [0; 64];
+    signature[..32].copy_from_slice(&r.to_bytes());
+    signature[32..].copy_from_slice(&low.to_bytes());
+    let digest = BytesN::from_array(e, &part(data, 0));
+    let key = e
+        .crypto_hazmat()
+        .secp256k1_recover(&digest, &BytesN::from_array(e, &signature), parity);
+    let mut out = keccak(e, &key.to_array()[1..]);
+    out[..12].fill(0);
+    out.to_vec()
+}
+
+/// Whether some point on the curve has this x, meaning x^3 + 7 has a square root.
+fn is_curve_x(x: Word) -> bool {
+    x.mul_mod(x, SECP_P)
+        .mul_mod(x, SECP_P)
+        .add_mod(Word::new(7), SECP_P)
+        .is_square(SECP_P)
 }
 
 fn ripemd160(data: &[u8]) -> Vec<u8> {
@@ -73,6 +132,7 @@ fn ripemd160(data: &[u8]) -> Vec<u8> {
     ];
     let mix = |round: usize, x: u32, y: u32, z: u32| match round {
         0 => x ^ y ^ z,
+        1 => (x & y) | (!x & z),
         2 => (x | !y) ^ z,
         3 => (x & z) | (y & !z),
         _ => x ^ (y | !z),
