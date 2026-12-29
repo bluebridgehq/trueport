@@ -1,0 +1,76 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Build and test the contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: contract
+    steps:
+      - uses: actions/checkout@v7
+      - uses: stellar/stellar-cli@v30.0.1
+      # The Rust version comes from contract/rust-toolchain.toml.
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contract
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # Two of the tests run the built contract, so it comes first.
+      - run: stellar contract build
+      - run: cargo test -- --nocapture
+      - uses: actions/upload-artifact@v7
+        with:
+          name: contract
+          path: contract/target/wasm32v1-none/release/verbatim.wasm
+          if-no-files-found: error
+
+  claims:
+    name: Prove the claims on the test network
+    needs: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: contract
+          path: contract/target/wasm32v1-none/release
+      - run: npm ci
+      - run: npm run prove
+      - name: Use it the way an Ethereum app would
+        run: |
+          npm start &
+          curl --silent --retry 20 --retry-connrefused --retry-delay 1 --output /dev/null http://localhost:8790
+          node bridge/test/tools.mjs
+
+  format:
+    name: Check the formatting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
