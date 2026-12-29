@@ -34,6 +34,7 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
         2 => 60 + 12 * words,
         3 => 600 + 120 * words,
         4 => 15 + 3 * words,
+        5 => power_price(rules, data)?,
         _ => return Some(None),
     };
     if *gas < price {
@@ -45,6 +46,7 @@ pub fn run(e: &Env, rules: Rules, address: &Address, data: &[u8], gas: &mut u64)
         2 => Some(e.crypto().sha256(&Bytes::from_slice(e, data)).to_array().to_vec()),
         3 => Some(ripemd160(data)),
         4 => Some(data.to_vec()),
+        5 => power(data),
         _ => None,
     })
 }
@@ -100,6 +102,59 @@ fn is_curve_x(x: Word) -> bool {
         .mul_mod(x, SECP_P)
         .add_mod(Word::new(7), SECP_P)
         .is_square(SECP_P)
+}
+
+fn mod_power(base: Word, exponent: Word, modulus: Word) -> Word {
+    let mut r = Word::ONE.div_rem(modulus).1;
+    let base = base.div_rem(modulus).1;
+    for i in (0..exponent.bits()).rev() {
+        r = r.mul_mod(r, modulus);
+        if exponent.0[i as usize / 64] >> (i % 64) & 1 == 1 {
+            r = r.mul_mod(base, modulus);
+        }
+    }
+    r
+}
+
+fn sizes(data: &[u8]) -> Option<(usize, usize, usize)> {
+    let size = |at| word(data, at).small().filter(|n| *n <= 1024).map(|n| n as usize);
+    Some((size(0)?, size(32)?, size(64)?))
+}
+
+/// Up to 32 bytes read as one number.
+fn short(data: &[u8], at: usize, len: usize) -> Word {
+    word(data, at).shr(256 - 8 * len as u32)
+}
+
+fn power_price(rules: Rules, data: &[u8]) -> Option<u64> {
+    let Some((base, exponent, modulus)) = sizes(data) else {
+        return Some(u64::MAX);
+    };
+    let size = base.max(modulus) as u64;
+    let head = short(data, 96 + base, exponent.min(32)).bits().saturating_sub(1) as u64;
+    let extra = exponent.saturating_sub(32) as u64;
+    Some(if rules >= Rules::Osaka {
+        let square = size.div_ceil(8).pow(2);
+        let work = if size > 32 { 2 * square } else { 16 };
+        (work * (16 * extra + head).max(1)).max(500)
+    } else {
+        (size.div_ceil(8).pow(2) * (8 * extra + head).max(1) / 3).max(200)
+    })
+}
+
+/// Power with a modulus, for numbers up to 256 bits.
+fn power(data: &[u8]) -> Option<Vec<u8>> {
+    let (base, exponent, modulus) = sizes(data)?;
+    if base.max(exponent).max(modulus) > 32 {
+        return None;
+    }
+    let m = short(data, 96 + base + exponent, modulus);
+    let r = if m.is_zero() {
+        Word::ZERO
+    } else {
+        mod_power(short(data, 96, base), short(data, 96 + base, exponent), m)
+    };
+    Some(r.to_bytes()[32 - modulus..].to_vec())
 }
 
 fn ripemd160(data: &[u8]) -> Vec<u8> {
