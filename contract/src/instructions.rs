@@ -605,6 +605,26 @@ fn revert(r: &mut Run) -> Next {
     Err(Stop::Revert)
 }
 
+/// CREATE and CREATE2.
+fn create(r: &mut Run) -> Next {
+    r.writable()?;
+    let salted = r.code.bytes[r.pc - 1] == 0xf5;
+    let value = r.pop();
+    let (at, len) = r.pop_range()?;
+    if len > gas::MAX_INIT_CODE {
+        return Err(Stop::Fail);
+    }
+    let per_word = if salted { 8 } else { 2 };
+    r.charge(gas::CREATE + per_word * gas::words(len))?;
+    let init = r.memory[at..at + len].to_vec();
+    let salt = if salted { Some(r.pop()) } else { None };
+    let give = r.gas - r.gas / 64;
+    let (made, o) = r.machine.create_inner(r.call, value, init, salt, give);
+    r.gas = r.gas - give + o.gas;
+    r.returned = o.output;
+    r.put(made.map_or(Word::ZERO, |a| Word::from_address(&a)))
+}
+
 const CALL: u8 = 0xf1;
 const CALL_CODE: u8 = 0xf2;
 const DELEGATE_CALL: u8 = 0xf4;
@@ -762,9 +782,11 @@ const fn table() -> [Instruction; 256] {
         0x61: push2, 3, 0, 1;
         0x62..=0x67: push_small, 3, 0, 1;
         0x68..=0x7f: push, 3, 0, 1;
+        0xf0: create, 0, 3, 1;
         0xf1..=0xf2: call, 0, 7, 1;
         0xf3: give_back, 0, 2, 0;
         0xf4: call, 0, 6, 1;
+        0xf5: create, 0, 4, 1;
         0xfa: call, 0, 6, 1;
         0xfd: revert, 0, 2, 0;
     }
