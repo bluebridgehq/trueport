@@ -15,6 +15,7 @@ use alloc::vec::Vec;
 use machine::{Block, Invalid, Machine, Rules, Transaction};
 use soroban_sdk::token::TokenClient;
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Bytes, BytesN, Env};
+use stellar::Asset;
 use word::Word;
 use world::{keccak, store_code, to_vec, Code, Key, World};
 
@@ -214,6 +215,14 @@ impl Evm {
     pub fn link_token(e: Env, token: Address) -> BytesN<20> {
         let mut world = World::new(&e, true);
         let account = stellar::place_token(&e, &mut world, &token);
+        world.save();
+        BytesN::from_array(&e, &world.accounts[account].address)
+    }
+
+    /// Gives a Stellar price feed (SEP-40) an address where it answers like a Chainlink feed.
+    pub fn link_feed(e: Env, oracle: Address, asset: Asset) -> BytesN<20> {
+        let mut world = World::new(&e, true);
+        let account = stellar::place_feed(&e, &mut world, &oracle, &asset);
         world.save();
         BytesN::from_array(&e, &world.accounts[account].address)
     }

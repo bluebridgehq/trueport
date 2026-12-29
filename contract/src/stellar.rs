@@ -2,6 +2,7 @@
 //!
 //! * XLM is the network's own coin, the way ether is on Ethereum.
 //! * Any Stellar token, USDC for example, looks like an ordinary ERC-20 token.
+//! * Any Stellar price feed looks like a Chainlink feed.
 //!
 //! Each of these sits at an address worked out from what it points to, so nobody has to approve a
 //! listing and nobody can swap one for another. The account there holds a short note instead of code.
@@ -13,7 +14,7 @@ use crate::world::{keccak, to_vec, Address, Code, Log, World};
 use alloc::{vec, vec::Vec};
 use soroban_sdk::token::TokenClient;
 use soroban_sdk::xdr::{FromXdr, ToXdr};
-use soroban_sdk::{Address as StellarAddress, Bytes, Env, String};
+use soroban_sdk::{contracttype, vec as list, Address as StellarAddress, Bytes, Env, IntoVal, InvokeError, String, Symbol};
 
 /// "STELLAR" followed by zeros. Sending XLM here takes it back out to a Stellar account.
 pub const GATEWAY: Address = *b"STELLAR\0\0\0\0\0\0\0\0\0\0\0\0\0";
@@ -21,12 +22,27 @@ pub const GATEWAY: Address = *b"STELLAR\0\0\0\0\0\0\0\0\0\0\0\0\0";
 const MARK: &[u8] = b"\xefSTELLAR";
 const GATEWAY_NOTE: u8 = 0;
 const TOKEN_NOTE: u8 = 1;
+const FEED_NOTE: u8 = 2;
 
 /// XLM has 7 decimals and Ethereum's coin has 18.
 const WEI_PER_STROOP: u64 = 100_000_000_000;
 
 const TRANSFER: Word = Word([0x28f55a4df523b3ef, 0x952ba7f163c4a116, 0x69c2b068fc378daa, 0xddf252ad1be2c89b]);
 const APPROVAL: Word = Word([0x5b200ac8c7c3b925, 0xdd0314c0f7b2291e, 0x5bd14f71427d1e84, 0x8c5be1e5ebec7d5b]);
+
+/// What a price feed reports on, as Stellar's price feed standard (SEP-40) defines it.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub enum Asset {
+    Stellar(StellarAddress),
+    Other(Symbol),
+}
+
+#[contracttype]
+pub struct PriceData {
+    pub price: i128,
+    pub timestamp: u64,
+}
 
 /// Stellar tokens that a finished transaction pays out.
 pub struct Payout {
@@ -82,6 +98,10 @@ pub fn place_gateway(e: &Env, world: &mut World) {
 
 pub fn place_token(e: &Env, world: &mut World, token: &StellarAddress) -> usize {
     place_by_hash(e, world, note(TOKEN_NOTE, &token.to_xdr(e)))
+}
+
+pub fn place_feed(e: &Env, world: &mut World, oracle: &StellarAddress, asset: &Asset) -> usize {
+    place_by_hash(e, world, note(FEED_NOTE, &(oracle.clone(), asset.clone()).to_xdr(e)))
 }
 
 pub fn deposit_xlm(world: &mut World, to: &Address, amount: i128) {
@@ -190,9 +210,15 @@ pub fn answer(m: &mut Machine, call: &Message, gas: &mut u64) -> Option<Answer> 
     if !call.value.is_zero() {
         return Some(refuse("This address does not take XLM"));
     }
-    let answered = StellarAddress::from_xdr(m.env, &target)
-        .ok()
-        .and_then(|t| token(m, call, &t, selector, input));
+    let answered = if kind == TOKEN_NOTE {
+        StellarAddress::from_xdr(m.env, &target)
+            .ok()
+            .and_then(|t| token(m, call, &t, selector, input))
+    } else {
+        <(StellarAddress, Asset)>::from_xdr(m.env, &target)
+            .ok()
+            .and_then(|(o, a)| feed(m.env, &o, &a, selector))
+    };
     Some(answered.unwrap_or_else(|| refuse("No such function")))
 }
 
@@ -297,4 +323,36 @@ fn shift(world: &mut World, token: usize, from: &Address, to: &Address, amount: 
     world.set_slot(b, world.slots[b].value.add(amount));
     log(world, token, TRANSFER, from, to, amount);
     None
+}
+
+/// Prices are given with 8 decimals, which is what Ethereum apps expect of a dollar price.
+fn feed(e: &Env, oracle: &StellarAddress, asset: &Asset, selector: u32) -> Option<Answer> {
+    match selector {
+        0x313ce567 => return Some(done(words(&[Word::new(8)]))),
+        0x54fd4d50 => return Some(done(words(&[Word::ONE]))),
+        0x7284e416 => return Some(done(text(b"Stellar price feed"))),
+        // latestRoundData(), latestAnswer()
+        0xfeaf968c | 0x50d25bcd => {}
+        _ => return None,
+    }
+    let args = list![e, asset.into_val(e)];
+    let last = e.try_invoke_contract::<Option<PriceData>, InvokeError>(oracle, &Symbol::new(e, "lastprice"), args);
+    let scale = e.try_invoke_contract::<u32, InvokeError>(oracle, &Symbol::new(e, "decimals"), list![e]);
+    let (Ok(Ok(Some(last))), Ok(Ok(scale))) = (last, scale) else {
+        return Some(refuse("The price feed has no price"));
+    };
+    if last.price <= 0 || scale > 30 {
+        return Some(refuse("The price feed has no price"));
+    }
+    let answer = if scale >= 8 {
+        last.price / 10i128.pow(scale - 8)
+    } else {
+        last.price.checked_mul(10i128.pow(8 - scale))?
+    };
+    let (answer, time) = (Word::from_i128(answer), Word::new(last.timestamp));
+    Some(done(if selector == 0x50d25bcd {
+        words(&[answer])
+    } else {
+        words(&[time, answer, time, time, time])
+    }))
 }
