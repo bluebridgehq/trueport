@@ -1,9 +1,14 @@
 //! Carries out whole transactions, calls between contracts, and the creation of new ones.
 use crate::gas;
+use crate::instructions::{Run, Stop};
+use crate::precompile;
 use crate::word::Word;
-use crate::world::{Address, Code, World};
-use alloc::vec::Vec;
+use crate::world::{Address, Checkpoint, Code, World};
+use alloc::{rc::Rc, vec::Vec};
 use soroban_sdk::Env;
+
+/// Ethereum allows 1024 nested calls. Stellar's own stack is smaller, so we stop earlier.
+const MAX_DEPTH: usize = 64;
 
 /// Which year's Ethereum rules to follow.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -107,6 +112,46 @@ impl<'a> Machine<'a> {
             code.delegate()
         } else {
             None
+        }
+    }
+
+    /// Runs a call. `payer` is set when the call moves ether.
+    pub fn call(&mut self, m: Message, payer: Option<usize>, code_address: &Address, code: Rc<Code>) -> Outcome {
+        if m.depth > MAX_DEPTH {
+            return Outcome::refused(m.gas);
+        }
+        let before = self.world.checkpoint();
+        if let Some(payer) = payer {
+            if !self.world.transfer(payer, m.account, m.value) {
+                return Outcome::refused(m.gas);
+            }
+        }
+        let mut gas = m.gas;
+        let (stop, output) = match precompile::run(self.env, self.block.rules, code_address, &m.data, &mut gas) {
+            Some(Some(output)) => (Stop::Done, output),
+            Some(None) => (Stop::Fail, Vec::new()),
+            None if code.bytes.is_empty() => (Stop::Done, Vec::new()),
+            None => {
+                let mut run = Run::new(self, &m, &code, gas);
+                let stop = run.go();
+                gas = run.gas;
+                (stop, run.output)
+            }
+        };
+        self.settle(stop, gas, output, before)
+    }
+
+    fn settle(&mut self, stop: Stop, gas: u64, output: Vec<u8>, before: Checkpoint) -> Outcome {
+        if stop != Stop::Done {
+            self.world.undo_to(before);
+        }
+        match stop {
+            Stop::Fail => Outcome::refused(0),
+            _ => Outcome {
+                ok: stop == Stop::Done,
+                gas,
+                output,
+            },
         }
     }
 }

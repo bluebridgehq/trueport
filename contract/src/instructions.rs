@@ -605,6 +605,56 @@ fn revert(r: &mut Run) -> Next {
     Err(Stop::Revert)
 }
 
+const CALL: u8 = 0xf1;
+const CALL_CODE: u8 = 0xf2;
+const DELEGATE_CALL: u8 = 0xf4;
+const STATIC_CALL: u8 = 0xfa;
+
+fn call(r: &mut Run) -> Next {
+    let op = r.code.bytes[r.pc - 1];
+    let wanted = r.pop();
+    let address = r.pop().to_address();
+    let value = if op == CALL || op == CALL_CODE { r.pop() } else { Word::ZERO };
+    if op == CALL && !value.is_zero() {
+        r.writable()?;
+    }
+    let (at, len) = r.pop_range()?;
+    let (out, out_len) = r.pop_range()?;
+    let target = r.touch(&address)?;
+    let mut code = r.machine.world.code(target);
+    if let Some(d) = r.machine.delegate(&code) {
+        let d = r.touch(&d)?;
+        code = r.machine.world.code(d);
+    }
+    if !value.is_zero() {
+        let new = op == CALL && r.machine.world.is_empty(target);
+        r.charge(gas::CALL_VALUE + if new { gas::NEW_ACCOUNT } else { 0 })?;
+    }
+    let most = r.gas - r.gas / 64;
+    let mut give = wanted.small().map_or(most, |w| w.min(most));
+    r.gas -= give;
+    if !value.is_zero() {
+        give += gas::CALL_STIPEND;
+    }
+    let me = r.machine.world.accounts[r.call.account].address;
+    let inner = Message {
+        account: if op == CALL || op == STATIC_CALL { target } else { r.call.account },
+        caller: if op == DELEGATE_CALL { r.call.caller } else { me },
+        value: if op == DELEGATE_CALL { r.call.value } else { value },
+        data: r.memory[at..at + len].to_vec(),
+        gas: give,
+        read_only: r.call.read_only || op == STATIC_CALL,
+        depth: r.call.depth + 1,
+    };
+    let payer = if value.is_zero() { None } else { Some(r.call.account) };
+    let o = r.machine.call(inner, payer, &address, code);
+    r.gas += o.gas;
+    let n = out_len.min(o.output.len());
+    r.memory[out..out + n].copy_from_slice(&o.output[..n]);
+    r.returned = o.output;
+    r.put_small(o.ok as u64)
+}
+
 #[derive(Clone, Copy)]
 struct Instruction {
     run: fn(&mut Run) -> Next,
@@ -712,7 +762,10 @@ const fn table() -> [Instruction; 256] {
         0x61: push2, 3, 0, 1;
         0x62..=0x67: push_small, 3, 0, 1;
         0x68..=0x7f: push, 3, 0, 1;
+        0xf1..=0xf2: call, 0, 7, 1;
         0xf3: give_back, 0, 2, 0;
+        0xf4: call, 0, 6, 1;
+        0xfa: call, 0, 6, 1;
         0xfd: revert, 0, 2, 0;
     }
     let mut n = 0;
