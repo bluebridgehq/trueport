@@ -24,8 +24,12 @@ exchange was rebuilt from the ground up. Meanwhile MetaMask
 
 ## Try it
 
-You need Node 22.12 or newer. Everything uses Stellar's free test network, and a test account is made for you.
-If you only have a minute, `npm install && npm run prove` [checks our main claims](#check-our-claims) for you.
+**Open it now: [verbatim-production-39ff385c.up.railway.app](https://verbatim-production-39ff385c.up.railway.app)**. There is nothing to install,
+and no wallet is needed.
+
+To run it yourself you need Node 22.12 or newer. Everything uses Stellar's free test network, and a test account is
+made for you. If you only have a minute, `npm install && npm run prove` [checks our main claims](#check-our-claims)
+for you.
 
 ```sh
 npm install
@@ -56,8 +60,8 @@ npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract fr
 ```
 
 While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would, and
-`node bridge/test/pages.mjs` checks every page. Foundry works through it too: add
-`--rpc-url http://localhost:8790/rpc --legacy --gas-price 0`.
+`node bridge/test/pages.mjs` checks every page. Give either one the address of the live page to check that instead.
+Foundry works through it too: add `--rpc-url https://verbatim-production-39ff385c.up.railway.app/rpc --legacy --gas-price 0`.
 
 ## What is real and what is not
 
@@ -158,4 +162,5 @@ this, and `npm run prove`, on every push.
 | `tools` | The commands: replay, bring, swap, prove, renew, keeping the pool's price, and deployment |
 | `docs` | How it is built, the evidence, and the result of every random replay |
 
-The bridge remembers only the transactions sent through it. The contract itself checks every signature.
+The bridge remembers only the transactions sent through it, and the live one forgets them when it restarts. They stay
+on Stellar. The contract itself checks every signature.

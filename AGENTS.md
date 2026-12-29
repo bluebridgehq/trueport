@@ -15,6 +15,9 @@ npm run prove     # checks the main claims on both live networks, about half a m
 npm start         # the page, on http://localhost:8790
 ```
 
+The same page is live at https://verbatim-production-39ff385c.up.railway.app. To put it on a host yourself, set `HOST=0.0.0.0`
+and, if the host does not choose one, `PORT`. Each visitor is limited by `bridge/limits.mjs`.
+
 `npm run prove` ends with a non zero exit code if any claim is false. Its last check needs the contract built, and
 is skipped with a note if it is not.
 
