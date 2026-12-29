@@ -543,6 +543,18 @@ fn log(r: &mut Run) -> Next {
     Ok(())
 }
 
+fn give_back(r: &mut Run) -> Next {
+    let (at, len) = r.pop_range()?;
+    r.output = r.memory[at..at + len].to_vec();
+    Err(Stop::Done)
+}
+
+fn revert(r: &mut Run) -> Next {
+    let (at, len) = r.pop_range()?;
+    r.output = r.memory[at..at + len].to_vec();
+    Err(Stop::Revert)
+}
+
 #[derive(Clone, Copy)]
 struct Instruction {
     run: fn(&mut Run) -> Next,
@@ -646,6 +658,8 @@ const fn table() -> [Instruction; 256] {
         0x61: push2, 3, 0, 1;
         0x62..=0x67: push_small, 3, 0, 1;
         0x68..=0x7f: push, 3, 0, 1;
+        0xf3: give_back, 0, 2, 0;
+        0xfd: revert, 0, 2, 0;
     }
     let mut n = 0;
     while n < 16 {
