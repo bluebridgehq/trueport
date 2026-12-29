@@ -15,6 +15,47 @@ impl Word {
     }
 
     #[inline]
+    pub fn from_bytes(b: &[u8; 32]) -> Word {
+        let (p, _) = b.as_chunks::<8>();
+        Word([
+            u64::from_be_bytes(p[3]),
+            u64::from_be_bytes(p[2]),
+            u64::from_be_bytes(p[1]),
+            u64::from_be_bytes(p[0]),
+        ])
+    }
+
+    /// Reads up to 32 big endian bytes.
+    pub fn from_slice(b: &[u8]) -> Word {
+        let mut w = [0; 4];
+        for (i, x) in b.iter().rev().enumerate() {
+            w[i / 8] |= (*x as u64) << (i % 8 * 8);
+        }
+        Word(w)
+    }
+
+    pub fn from_address(a: &[u8; 20]) -> Word {
+        Word::from_slice(a)
+    }
+
+    #[inline]
+    pub fn to_bytes(self) -> [u8; 32] {
+        let mut out = [0; 32];
+        let (p, _) = out.as_chunks_mut::<8>();
+        for (part, limb) in p.iter_mut().zip(self.0.iter().rev()) {
+            *part = limb.to_be_bytes();
+        }
+        out
+    }
+
+    pub fn to_address(self) -> [u8; 20] {
+        let b = self.to_bytes();
+        let mut a = [0; 20];
+        a.copy_from_slice(&b[12..]);
+        a
+    }
+
+    #[inline]
     pub fn is_zero(&self) -> bool {
         self.0[0] | self.0[1] | self.0[2] | self.0[3] == 0
     }
