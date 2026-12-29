@@ -436,6 +436,18 @@ fn nothing(_: &mut Run) -> Next {
     Ok(())
 }
 
+fn transient_load(r: &mut Run) -> Next {
+    let key = r.pop();
+    r.put(r.machine.world.transient(r.call.account, key))
+}
+
+fn transient_store(r: &mut Run) -> Next {
+    r.writable()?;
+    let (key, value) = (r.pop(), r.pop());
+    r.machine.world.set_transient(r.call.account, key, value);
+    Ok(())
+}
+
 fn memory_copy(r: &mut Run) -> Next {
     let (to, from, len) = (r.pop(), r.pop(), r.pop());
     r.reach(if from.lt(&to) { to } else { from }, len)?;
@@ -614,6 +626,8 @@ const fn table() -> [Instruction; 256] {
         0x59: memory_size, 2, 0, 1;
         0x5a: gas_left, 2, 0, 1;
         0x5b: nothing, 1, 0, 0;
+        0x5c: transient_load, 100, 1, 1;
+        0x5d: transient_store, 100, 2, 0;
         0x5e: memory_copy, 3, 3, 0;
         0x5f: push0, 2, 0, 1;
         0x60: push1, 3, 0, 1;
