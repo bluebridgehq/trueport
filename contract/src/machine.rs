@@ -1,8 +1,9 @@
 //! Carries out whole transactions, calls between contracts, and the creation of new ones.
 use crate::gas;
 use crate::word::Word;
-use crate::world::Address;
+use crate::world::{Address, Code, World};
 use alloc::vec::Vec;
+use soroban_sdk::Env;
 
 /// Which year's Ethereum rules to follow.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -77,6 +78,35 @@ impl Outcome {
             ok: false,
             gas,
             output: Vec::new(),
+        }
+    }
+}
+
+pub struct Machine<'a> {
+    pub env: &'a Env,
+    pub world: World<'a>,
+    pub block: Block,
+    /// Who sent the transaction, and what they pay for each unit of gas.
+    pub origin: Address,
+    pub price: Word,
+}
+
+impl<'a> Machine<'a> {
+    pub fn new(env: &'a Env, world: World<'a>, block: Block) -> Machine<'a> {
+        Machine {
+            env,
+            world,
+            block,
+            origin: [0; 20],
+            price: Word::ZERO,
+        }
+    }
+
+    pub fn delegate(&self, code: &Code) -> Option<Address> {
+        if self.block.rules >= Rules::Prague {
+            code.delegate()
+        } else {
+            None
         }
     }
 }

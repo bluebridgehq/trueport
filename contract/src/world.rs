@@ -46,6 +46,15 @@ impl Code {
     pub fn can_jump_to(&self, at: usize) -> bool {
         at < self.bytes.len() && self.jumps[at / 8] >> (at % 8) & 1 == 1
     }
+
+    /// EIP-7702: an ordinary account may point at a contract whose code it uses.
+    pub fn delegate(&self) -> Option<Address> {
+        if self.bytes.len() == 23 && self.bytes.starts_with(&[0xef, 0x01, 0x00]) {
+            self.bytes[3..].try_into().ok()
+        } else {
+            None
+        }
+    }
 }
 
 pub struct Account {
