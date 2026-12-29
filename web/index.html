@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verbatim: use Ethereum apps on Stellar</title>
+    <meta
+      name="description"
+      content="Verbatim runs Ethereum apps on Stellar without changing them. Swap test XLM through the original Uniswap with MetaMask, or run a real Ethereum transaction again and compare."
+    />
+    <meta name="theme-color" content="#e6eaf6" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/funnel-display.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/funnel-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="page.mjs"></script>
+  </head>
+  <body id="top">
+    <div class="stage"><canvas id="canvas" aria-hidden="true"></canvas></div>
+    <header class="bar" id="bar">
+      <div class="wide">
+        <a class="name" href="#top"
+          ><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <rect x="1" y="2" width="24" height="5" rx="1.5" fill="#6c79ee"></rect>
+            <rect x="1" y="10.5" width="24" height="5" rx="1.5" fill="#1b1f4e"></rect>
+            <rect x="1" y="19" width="24" height="5" rx="1.5" fill="#ffc61a"></rect>
+            <rect x="16.5" y="0" width="4" height="26" rx="2" fill="#ff5b45"></rect></svg
+          >Verbatim</a
+        >
+        <nav aria-label="Main">
+          <a href="#how">How it works</a><a href="#swap">Try a swap</a><a href="#proof">Proof</a><a href="#build">Developers</a
+          ><a href="#questions">Questions</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="wide hero" id="start">
+        <div class="say">
+          <h1>Use Ethereum apps on Stellar.</h1>
+          <p class="lead">
+            Verbatim takes an app made for Ethereum and runs it on Stellar, word for word. Nobody has to write it again. The original Uniswap already works
+            there, and you use it with MetaMask.
+          </p>
+          <div class="pair"><button class="go" type="button" id="watch">Watch a real swap</button><a class="plain" href="#how">See how it works</a></div>
+          <p class="now" aria-live="polite">
+            <span id="watch-says">This is Stellar's test network, so none of it is real money.</span>
+            <a
+              id="watch-link"
+              hidden
+              href="https://stellar.expert/explorer/testnet/tx/64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf"
+              target="_blank"
+              rel="noopener"
+              >See it on Stellar</a
+            >
+          </p>
+        </div>
+        <div class="room tower" data-room="tower">
+          <span class="tag" data-side="left" data-floor="0" data-hot="false" data-at="-5.4,1.6,5.4"
+            ><button type="button" data-go="0">Checks it's&nbsp;you</button></span
+          ><span class="tag" data-side="left" data-floor="1" data-hot="false" data-at="-5.4,1.6,5.4"
+            ><button type="button" data-go="1">Opens the&nbsp;app</button></span
+          ><span class="tag" data-side="left" data-floor="2" data-hot="false" data-at="-5.4,1.6,5.4"
+            ><button type="button" data-go="2">Moves the&nbsp;money</button></span
+          ><span class="tag" data-side="left" data-floor="3" data-hot="false" data-at="-5.4,1.6,5.4"
+            ><button type="button" data-go="3">Same answer</button></span
+          >
+        </div>
+      </section>
+
+      <section class="wide why" id="why">
+        <div class="say">
+          <h2>Move an app without building it twice.</h2>
+          <div class="switch" role="group" aria-label="Compare">
+            <button type="button" id="usual" aria-pressed="true">The usual way</button
+            ><button type="button" id="over" aria-pressed="false">With Verbatim</button>
+          </div>
+          <p class="lead" aria-live="polite" id="why-says">
+            Stellar works differently from Ethereum, so the app has to be written again. That means new code, new safety checks and a new wallet for the people
+            who use it.
+          </p>
+        </div>
+        <div class="room" data-room="move">
+          <span class="tag" data-side="below" data-at="-3.32,-0.7,3.32"><span>Ethereum</span></span
+          ><span class="tag" data-side="below" data-at="3.32,-0.7,-3.32"><span>Stellar</span></span>
+        </div>
+      </section>
+
+      <section class="wide who" aria-label="Who it is for">
+        <div>
+          <h3>You use MetaMask</h3>
+          <p>Keep your wallet. Sign the way you always do, and the swap happens on Stellar.</p>
+        </div>
+        <div>
+          <h3>You made an Ethereum app</h3>
+          <p>Bring it to Stellar as it is. It can use XLM and Stellar's USDC from the first minute.</p>
+        </div>
+        <div>
+          <h3>You're on Stellar already</h3>
+          <p>Use these apps from your own Stellar account, and take your money back out whenever you like.</p>
+        </div>
+      </section>
+
+      <section class="how" id="how">
+        <span class="stop" data-stop="0" style="top: 0vh"></span><span class="stop" data-stop="1" style="top: 80vh"></span
+        ><span class="stop" data-stop="2" style="top: 160vh"></span><span class="stop" data-stop="3" style="top: 240vh"></span>
+        <div class="pin">
+          <div class="wide">
+            <div class="tell">
+              <h2>Follow one swap through the building.</h2>
+              <ol class="steps">
+                <li class="step" data-on="true" data-past="false">
+                  <h3>
+                    <button type="button" aria-expanded="true" data-go="0"><span class="n">1</span>Stellar checks it's you</button>
+                  </h3>
+                  <div class="body">
+                    <div>
+                      <p>
+                        You press swap, and MetaMask signs it for you. If anyone changes the amount on the way, the signature stops fitting and nothing moves.
+                      </p>
+                      <div class="act">
+                        <button class="plain" type="button" id="alter" aria-pressed="false">Change 10 XLM to 99</button
+                        ><span aria-live="polite" id="gate"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="room" data-room="check">
+                    <span class="tag" data-side="below" data-at="letter"><span class="letter">10 XLM, signed by you</span></span>
+                  </div>
+                </li>
+                <li class="step" data-on="false" data-past="false">
+                  <h3>
+                    <button type="button" aria-expanded="false" data-go="1"><span class="n">2</span>The original Uniswap opens</button>
+                  </h3>
+                  <div class="body">
+                    <div>
+                      <p>
+                        This isn't a version made for Stellar. It's the code that runs on Ethereum, copied across piece by piece. Only the two addresses it
+                        points to had to change.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="room" data-room="app">
+                    <span class="tag" data-at="-5,4.5,1.2"><span>On Ethereum</span></span
+                    ><span class="tag" data-at="-1,4.5,-5"><span>On Stellar</span></span>
+                  </div>
+                </li>
+                <li class="step" data-on="false" data-past="false">
+                  <h3>
+                    <button type="button" aria-expanded="false" data-go="2"><span class="n">3</span>Your money moves</button>
+                  </h3>
+                  <div class="body">
+                    <div>
+                      <p>10 XLM goes into the pool, and 1.0412 USDC comes back to you. You can send it on to any Stellar wallet.</p>
+                      <p>
+                        <a
+                          href="https://stellar.expert/explorer/testnet/tx/64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf"
+                          target="_blank"
+                          rel="noopener"
+                          >See this swap on Stellar</a
+                        >
+                      </p>
+                    </div>
+                  </div>
+                  <div class="room" data-room="money">
+                    <span class="tag" data-at="-2.1,3.3,-2.3"><span>The pool</span></span
+                    ><span class="tag" data-side="below" data-at="-3.9,0.2,4.3"><span>You</span></span>
+                  </div>
+                </li>
+                <li class="step" data-on="false" data-past="false">
+                  <h3>
+                    <button type="button" aria-expanded="false" data-go="3"><span class="n">4</span>The answer is the same</button>
+                  </h3>
+                  <div class="body">
+                    <div>
+                      <p>
+                        We also run payments that already happened on Ethereum through the same building, and compare the two answers line by line. None has
+                        come out different.
+                      </p>
+                      <p><a href="#proof">Compare one yourself</a></p>
+                    </div>
+                  </div>
+                  <div class="room" data-room="match">
+                    <span class="tag" data-at="-1.66,4.4,2.23"
+                      ><span>Ethereum<i>'s answer</i></span></span
+                    ><span class="tag" data-at="2.23,4.4,-1.66"
+                      ><span>Stellar<i>'s answer</i></span></span
+                    >
+                  </div>
+                </li>
+              </ol>
+            </div>
+            <div class="room" data-room="build">
+              <span class="tag" data-floor="0" data-side="below" data-at="letter"><span class="letter">10 XLM, signed by you</span></span
+              ><span class="tag" data-floor="1" data-at="-5,4.5,1.2"><span>On Ethereum</span></span
+              ><span class="tag" data-floor="1" data-at="-1,4.5,-5"><span>On Stellar</span></span
+              ><span class="tag" data-floor="2" data-at="-2.1,3.3,-2.3"><span>The pool</span></span
+              ><span class="tag" data-side="below" data-floor="2" data-at="-3.9,0.2,4.3"><span>You</span></span
+              ><span class="tag" data-floor="3" data-at="-1.66,4.4,2.23"
+                ><span>Ethereum<i>'s answer</i></span></span
+              ><span class="tag" data-floor="3" data-at="2.23,4.4,-1.66"
+                ><span>Stellar<i>'s answer</i></span></span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wide try" id="swap">
+        <div class="say">
+          <h2>Now try one yourself.</h2>
+          <p class="lead">This is the same money room, and this time it's live. The XLM is free test money, so you can't lose anything.</p>
+          <div class="shop">
+            <div class="deal">
+              <span><small>You pay</small><b id="pay">10 XLM</b></span
+              ><span><small>You get about</small><b id="get">USDC</b></span>
+            </div>
+            <label class="slide" for="amount"
+              ><span class="hide">How much XLM to swap</span><input id="amount" type="range" min="1" max="50" value="10"
+            /></label>
+            <button class="go" type="button" id="next">Connect MetaMask</button>
+            <p class="soft says" aria-live="polite">
+              <span id="swap-says">MetaMask will ask to connect, and to add the network.</span>
+              <a id="swap-link" hidden target="_blank" rel="noopener">See it on Stellar</a>
+            </p>
+            <button class="quiet" type="button" id="other">No MetaMask? Use a temporary wallet</button>
+          </div>
+        </div>
+        <div class="room" data-room="try">
+          <span class="tag" data-at="-2.1,3.3,-2.3"><span>The pool</span></span
+          ><span class="tag" data-side="below" data-at="-3.9,0.2,4.3"><span id="holds">You</span></span>
+        </div>
+      </section>
+
+      <section class="wide proof" id="proof">
+        <div class="say">
+          <h2>Compare it with Ethereum.</h2>
+          <p class="lead">Pick something that already happened on Ethereum. Verbatim runs it again on Stellar and puts the two answers side by side.</p>
+          <div class="picks" role="group" aria-label="Pick a transaction">
+            <button type="button" aria-pressed="false" data-hash="0x170e30115b6aac43c522aa1ab272090f24904f347f47d20fa94a0af666dbeba4">A Uniswap trade</button>
+            <button type="button" aria-pressed="false" data-hash="0x7ef6e912bed1866f96ff88d776a4ae1bb8e84406f43dc25f7d2735b087652ab8">
+              A smart wallet payment
+            </button>
+            <button type="button" aria-pressed="false" data-hash="0xcf909b84fdaccb5d2176569e5001b90a6bd42f0753cbb89c7051ef0fc130135b">A USDT payment</button>
+            <button type="button" aria-pressed="false" data-hash="">Anything from the last minute</button>
+          </div>
+          <div class="end">
+            <div aria-live="polite">
+              <strong id="end">Pick one to begin.</strong><span id="end-more">Did Stellar get the same answer as Ethereum? This shows you.</span>
+            </div>
+            <span class="links" id="links" hidden
+              ><a id="on-ethereum" target="_blank" rel="noopener">See it on Ethereum</a
+              ><a id="on-stellar" target="_blank" rel="noopener">See it on Stellar</a></span
+            >
+          </div>
+          <details id="lines" hidden>
+            <summary>See both answers in full</summary>
+            <div class="box">
+              <table class="num both">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="hide">What came out</span></th>
+                    <th scope="col">On Ethereum</th>
+                    <th scope="col">On Stellar</th>
+                  </tr>
+                </thead>
+                <tbody id="answers"></tbody>
+              </table>
+            </div>
+            <p>The fingerprint is made from everything the transaction wrote down. If one digit were different, so would the fingerprint be.</p>
+            <p id="cost"></p>
+          </details>
+          <details>
+            <summary>Use one of your own</summary>
+            <form class="ask" id="ask">
+              <label class="hide" for="hash">An Ethereum transaction from the last 15 minutes</label
+              ><input id="hash" type="text" autocomplete="off" spellcheck="false" placeholder="Paste one from the last 15 minutes" /><button
+                class="go"
+                type="submit"
+              >
+                Compare
+              </button>
+            </form>
+          </details>
+        </div>
+        <div class="room" data-room="replay">
+          <span class="tag" data-at="-1.66,4.4,2.23"
+            ><span>Ethereum<i>'s answer</i></span></span
+          ><span class="tag" data-at="2.23,4.4,-1.66"
+            ><span>Stellar<i>'s answer</i></span></span
+          >
+        </div>
+      </section>
+
+      <section class="wide facts" aria-label="What was tested">
+        <p>We ran 628 of Ethereum's official tests, and every one gave the right answer.</p>
+        <p>We took 19 recent transactions at random. 16 came out exactly the same, and 3 need an earlier one first, so nobody can run them alone.</p>
+        <p>The biggest one so far cost 0.0072 XLM in Stellar fees.</p>
+        <div class="folds">
+          <details>
+            <summary>Every test</summary>
+            <div class="box">
+              <table class="num">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 50%">What was tested</th>
+                    <th scope="col" style="width: 20%">Result</th>
+                    <th scope="col">Compared with</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Ethereum's official test cases</th>
+                    <td>628 of 628</td>
+                    <td>The official answers</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Built in helpers, such as signature checks and hashes</th>
+                    <td>146 of 146</td>
+                    <td>A real Ethereum node</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Mistakes put into the engine on purpose</th>
+                    <td>12 of 12 caught</td>
+                    <td>Our own tests</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">XLM, tokens and price feeds, in normal use and under attack</th>
+                    <td>12 of 12</td>
+                    <td>Our own tests</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Signed swaps and payments, each changed by a single bit</th>
+                    <td>3,560 tried, and the signer's money never moved</td>
+                    <td>Our own tests</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Real transactions, saved with everything they started from</th>
+                    <td>29 of 29</td>
+                    <td>Ethereum's own record</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Random recent transactions that can run alone</th>
+                    <td>16 of 16</td>
+                    <td>Ethereum's own record</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <details>
+            <summary>Every transaction, and the contract</summary>
+            <div class="box">
+              <table class="num">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 46%">What happened on Stellar</th>
+                    <th scope="col" style="width: 34%">Details</th>
+                    <th scope="col" style="width: 20%">Open it</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">WETH created from its original bytes</th>
+                    <td>3,124 bytes</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/937812ae137dfe784296a588d904a4cb21a0137adf8e8875e61597eb13321c5e"
+                        target="_blank"
+                        rel="noopener"
+                        >937812ae</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Uniswap factory created</th>
+                    <td>13,859 bytes</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/06788507890656e4838220b05d74d84acedea6a47328871e0f201f520a80067e"
+                        target="_blank"
+                        rel="noopener"
+                        >06788507</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Uniswap router created</th>
+                    <td>21,943 bytes</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/42fd4dc1d014f893ebf99f8fa9fd9bc6ba40640bf1c0fd375a9b1f5c4f6f5623"
+                        target="_blank"
+                        rel="noopener"
+                        >42fd4dc1</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">XLM and USDC pool opened</th>
+                    <td>At the price from Stellar's feed</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/2f09eb84ab851b85082602324b922a0afb5b829ace64275f5a8adefcbca1d2e1"
+                        target="_blank"
+                        rel="noopener"
+                        >2f09eb84</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">A Stellar account swapped 10 XLM</th>
+                    <td>1.0989703 USDC received</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/a6651b22875c84b45300a484ecd353fe825486cd70c9df526c83f1841bd43146"
+                        target="_blank"
+                        rel="noopener"
+                        >a6651b22</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">That USDC taken out to the Stellar account</th>
+                    <td>Back as ordinary Stellar USDC</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e"
+                        target="_blank"
+                        rel="noopener"
+                        >964d5cf5</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">An Ethereum key swapped 10 XLM</th>
+                    <td>1.0412 USDC received</td>
+                    <td>
+                      <a
+                        href="https://stellar.expert/explorer/testnet/tx/64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf"
+                        target="_blank"
+                        rel="noopener"
+                        >64e5eb10</a
+                      >
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="padding-top: 16px; overflow-wrap: anywhere">
+              The contract on Stellar's test network is
+              <a href="https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA" target="_blank" rel="noopener"
+                >CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA</a
+              >
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="wide build" id="build">
+        <div class="say">
+          <h2>Building something? Add one network.</h2>
+          <p>Verbatim answers like an Ethereum node, so your wallet, your libraries and your command line tools already know how to talk to it.</p>
+          <dl>
+            <dt>Address</dt>
+            <dd><span class="address">http://localhost:8790</span>/rpc</dd>
+            <dt>Chain number</dt>
+            <dd>7835527</dd>
+            <dt>Coin</dt>
+            <dd>XLM, 18 decimals</dd>
+          </dl>
+        </div>
+        <div class="stack">
+          <div class="switch" role="group" aria-label="Tool">
+            <button type="button" aria-pressed="true" data-tool="MetaMask">MetaMask</button
+            ><button type="button" aria-pressed="false" data-tool="ethers">ethers</button
+            ><button type="button" aria-pressed="false" data-tool="Foundry">Foundry</button>
+          </div>
+          <pre tabindex="0"><code id="sample"></code></pre>
+          <p class="soft" id="sample-says"></p>
+          <div>
+            <details>
+              <summary>Which calls it answers</summary>
+              <p>
+                Balances and code: eth_getBalance, eth_getCode, eth_getTransactionCount. Reading and sending: eth_call, eth_estimateGas, eth_sendRawTransaction.
+                Looking things up: eth_getTransactionByHash, eth_getTransactionReceipt, eth_getLogs, eth_getBlockByNumber, eth_getBlockByHash, eth_blockNumber.
+                The network itself: eth_chainId, eth_gasPrice, eth_maxPriorityFeePerGas, eth_syncing, eth_accounts, net_version, net_listening,
+                web3_clientVersion.
+              </p>
+            </details>
+            <details>
+              <summary>How to run it on your own computer</summary>
+              <p>
+                You need Node 20 or newer. After downloading the project, run npm install and then npm start to open this page on your own computer. Use npm run
+                replay to compare a fresh Ethereum transaction, or npm run swap to trade through Uniswap. A free test account is made for you.
+              </p>
+            </details>
+            <details>
+              <summary>Why it counts Ethereum's gas</summary>
+              <p>
+                Because apps notice. A program can check how much gas is left and choose what to do next, so a different count could change the result. Gas is
+                counted exactly, and the real cost is Stellar's own fee.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="wide questions" id="questions">
+        <h2>Good to know.</h2>
+        <div>
+          <details open>
+            <summary>Can I use real money?</summary>
+            <p>Not yet. It runs on Stellar's test network, and it needs an independent safety check before it goes near the real one.</p>
+          </details>
+          <details>
+            <summary>What can't it do yet?</summary>
+            <p>
+              A very large Ethereum transaction may not fit, because each one has to fit inside one Stellar transaction. The biggest so far used about a third
+              of the room.
+            </p>
+            <p>
+              Apart from the ones we saved, it can only compare transactions from about the last 15 minutes, because the free Ethereum service we use forgets
+              older ones.
+            </p>
+            <p>It can't run Ethereum's two newest kinds of transaction, the ones that carry blobs or turn an account into a temporary smart wallet.</p>
+            <p>Three rarely used Ethereum helpers are missing (BLAKE2, blob proofs and BLS12-381), so an app that needs one will fail there.</p>
+          </details>
+          <details>
+            <summary>Does my money move between Ethereum and Stellar?</summary>
+            <p>No. Nothing moves between the two. The app runs on Stellar, uses Stellar's money and never touches Ethereum. Only the code is the same.</p>
+          </details>
+          <details>
+            <summary>Can your server move my money?</summary>
+            <p>
+              No. It passes on what you signed and pays Stellar's fee. The contract checks your signature itself, and changing anything you signed makes it stop
+              working.
+            </p>
+          </details>
+          <details>
+            <summary>Which apps work?</summary>
+            <p>Uniswap V2 is running now. Real transactions from Uniswap v4, USDC, USDT and smart wallets have been run again with the same answer.</p>
+          </details>
+          <details>
+            <summary>Are Uniswap, MetaMask or Stellar behind this?</summary>
+            <p>No. This is an independent project that uses the public code and networks they made.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="wide">
+        <div class="stack" style="gap: 8px">
+          <a class="name" href="#top" style="color: #1b1f4e; text-decoration: none">Verbatim</a>
+          <p style="max-width: 44ch">
+            Ethereum apps on Stellar, word for word. Built for Stellar Hacks: Full Orbit. Test network only, so please don't send real money.
+          </p>
+        </div>
+        <div><a href="#how">How it works</a><a href="#swap">Try a swap</a><a href="#proof">Compare with Ethereum</a></div>
+        <div><a href="#build">Developers</a><a href="#questions">Questions</a><a href="https://github.com/bluebridgehq/verbatim">Source code on GitHub</a></div>
+      </div>
+    </footer>
+  </body>
+</html>
