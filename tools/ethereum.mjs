@@ -12,7 +12,12 @@ async function post(body) {
         signal: AbortSignal.timeout(12000),
       })
       if (r.ok) return await r.json()
+      const said = await r.text()
       problem = new Error(`The Ethereum node answered ${r.status}`)
+      if (/archive/i.test(said)) {
+        problem = new Error('It is too old for the free Ethereum node, which only keeps recent blocks. Set ETHEREUM_RPC to a node with full history')
+        break
+      }
     } catch (e) {
       problem = e
     }
