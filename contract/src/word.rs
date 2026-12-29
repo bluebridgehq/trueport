@@ -218,4 +218,38 @@ impl Word {
             f(self.0[3], o.0[3]),
         ])
     }
+
+    /// Treats the lowest `byte + 1` bytes as a signed number and widens it.
+    pub fn sign_extend(self, byte: Word) -> Word {
+        match byte.small() {
+            Some(b) if b < 31 => {
+                let up = 248 - 8 * b as u32;
+                self.shl(up).sar(up)
+            }
+            _ => self,
+        }
+    }
+
+    /// Keeps only the lowest `n` bytes.
+    pub fn low_bytes(self, n: usize) -> Word {
+        let mut w = self.0;
+        for (i, limb) in w.iter_mut().enumerate() {
+            let keep = n.saturating_sub(8 * i);
+            if keep < 8 {
+                *limb &= (1 << (8 * keep)) - 1;
+            }
+        }
+        Word(w)
+    }
+
+    /// One byte, counted from the most significant.
+    pub fn byte(self, i: Word) -> u64 {
+        match i.small() {
+            Some(i) if i < 32 => {
+                let at = 31 - i as usize;
+                self.0[at / 8] >> (at % 8 * 8) & 0xff
+            }
+            _ => 0,
+        }
+    }
 }
