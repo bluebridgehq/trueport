@@ -164,4 +164,58 @@ impl Word {
     pub fn neg(self) -> Word {
         Word::ZERO.sub(self)
     }
+
+    pub fn shl(self, n: u32) -> Word {
+        if n > 255 {
+            return Word::ZERO;
+        }
+        let (skip, s) = (n as usize / 64, n % 64);
+        let mut r = [0; 4];
+        for i in skip..4 {
+            r[i] = self.0[i - skip] << s;
+            if s > 0 && i > skip {
+                r[i] |= self.0[i - skip - 1] >> (64 - s);
+            }
+        }
+        Word(r)
+    }
+
+    pub fn shr(self, n: u32) -> Word {
+        if n > 255 {
+            return Word::ZERO;
+        }
+        let (skip, s) = (n as usize / 64, n % 64);
+        let mut r = [0; 4];
+        for i in 0..4 - skip {
+            r[i] = self.0[i + skip] >> s;
+            if s > 0 && i + skip < 3 {
+                r[i] |= self.0[i + skip + 1] << (64 - s);
+            }
+        }
+        Word(r)
+    }
+
+    /// Shift right that keeps the sign.
+    pub fn sar(self, n: u32) -> Word {
+        if self.is_negative() {
+            self.not().shr(n).not()
+        } else {
+            self.shr(n)
+        }
+    }
+
+    #[inline]
+    pub fn not(self) -> Word {
+        Word([!self.0[0], !self.0[1], !self.0[2], !self.0[3]])
+    }
+
+    #[inline]
+    pub fn zip(self, o: Word, f: impl Fn(u64, u64) -> u64) -> Word {
+        Word([
+            f(self.0[0], o.0[0]),
+            f(self.0[1], o.0[1]),
+            f(self.0[2], o.0[2]),
+            f(self.0[3], o.0[3]),
+        ])
+    }
 }
