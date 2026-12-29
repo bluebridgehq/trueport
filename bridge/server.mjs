@@ -13,12 +13,13 @@ const HOST = process.env.HOST ?? '127.0.0.1'
 const LONGEST = 1_000_000
 const PRICE_EVERY = 5 * 60_000
 const zip = promisify(gzip)
-const ELSEWHERE = { 'deployment.json': '../deployment.json', 'ethers.mjs': '../node_modules/ethers/dist/ethers.min.js' }
+const ELSEWHERE = { 'deployment.json': '../deployment.json', 'ethers.mjs': '../node_modules/ethers/dist/ethers.min.js', 'replays.csv': '../docs/replays.csv' }
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json',
+  '.csv': 'text/csv; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
@@ -29,12 +30,22 @@ const SAFETY = {
   'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
 }
 
+const read = (where) => readFile(new URL(where, import.meta.url))
+/// Every page has the same top and bottom, kept once in web/parts.
+async function whole(html) {
+  const text = String(html)
+  const names = [...text.matchAll(/<!-- (\w+) -->/g)].map((m) => m[1])
+  const parts = Object.fromEntries(await Promise.all(names.map(async (n) => [n, String(await read(`../web/parts/${n}.html`))])))
+  return Buffer.from(text.replace(/<!-- (\w+) -->/g, (_, n) => parts[n]))
+}
+
 async function page(request, response) {
-  const path = request.url.split('?')[0]
-  const name = path === '/' ? 'index.html' : path.slice(1)
+  const path = request.url.split('?')[0].slice(1) || 'index'
+  const name = /^\w+$/.test(path) ? path + '.html' : path
   const where = ELSEWHERE[name] ?? `../web/${name}`
   // Only plain names inside the web folder, so nothing else on this computer can be asked for.
-  const file = /^(fonts\/)?[\w-]+\.\w+$/.test(name) && TYPES[extname(name)] ? await readFile(new URL(where, import.meta.url)).catch(() => null) : null
+  let file = /^(fonts\/)?[\w-]+\.\w+$/.test(name) && TYPES[extname(name)] ? await read(where).catch(() => null) : null
+  if (file && extname(name) === '.html') file = await whole(file)
   if (!file) return response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found')
   const small = !/font|image\/png/.test(TYPES[extname(name)]) && /gzip/.test(request.headers['accept-encoding'] ?? '')
   response.writeHead(200, {

@@ -115,8 +115,15 @@ export async function balances() {
 
 export const getTestMoney = () => rpc('verbatim_testMoney', [me])
 
-/// Has the wallet sign and send what `make` gives, and waits. Resolves to the Stellar transaction that did it.
-async function sign(make, tell) {
+/// Makes sure the wallet is on our network, with the account it has open now.
+async function ready() {
+  const [account] = await provider.request({ method: 'eth_accounts' })
+  if (!same(account, me)) me = account ?? (await choose())
+  await onNetwork()
+}
+
+/// Has the wallet sign and send what `make` gives, and waits. Resolves to what became of it on Stellar.
+async function sign(make, tell, refused) {
   const send = () => provider.request({ method: 'eth_sendTransaction', params: [{ from: me, ...make() }] })
   const hash = await send().catch(async (e) => {
     // MetaMask sometimes forgets which account it allowed.
@@ -130,39 +137,47 @@ async function sign(make, tell) {
     const t = await rpc('verbatim_transaction', [hash])
     if (t && !t.waiting) {
       if (t.failed) throw new Error(t.failed)
-      if (!t.ok) throw new Error('Uniswap refused the swap, because the price moved. Please try again.')
+      if (!t.ok) throw new Error(refused)
       if (!same(t.signer, me)) throw new Error('The contract found a different signer: ' + t.signer)
-      return t.stellar
+      return t
     }
     await sleep(1000)
   }
   throw new Error('Stellar has not answered yet. Your balance will show it when it does.')
 }
 
+/// Has the wallet sign one transaction for a contract, or for creating one when there is no `to`.
+export async function transact(transaction, tell) {
+  await ready()
+  tell(temporary ? 'Signing it.' : 'Waiting for you in MetaMask.')
+  return sign(() => transaction, tell, 'The contract refused it. Nothing changed.')
+}
+
 /// Swaps through the original Uniswap router: XLM for USDC, or USDC for XLM when `back` is set.
 export async function swap(amount, back, tell) {
-  const [account] = await provider.request({ method: 'eth_accounts' })
-  if (!same(account, me)) me = account ?? (await choose())
-  await onNetwork()
+  await ready()
   const { router } = live.uniswap
   const given = back ? stroops(amount) : wei(amount)
+  const moved = 'Uniswap refused the swap, because the price moved. Please try again.'
   // Uniswap may only take the USDC its owner allowed it to. We ask for the exact amount, so each swap back is signed twice.
   const [allowed] = back ? await read(live.usdc.ethereum, CALLS.allowance + word(me) + word(router)) : [given]
   if (allowed < given) {
     tell(temporary ? 'Letting Uniswap take your USDC.' : 'MetaMask will ask twice. First, let Uniswap take your USDC.')
-    await sign(() => ({ to: live.usdc.ethereum, data: CALLS.approve + word(router) + word(given) }), tell)
+    await sign(() => ({ to: live.usdc.ethereum, data: CALLS.approve + word(router) + word(given) }), tell, moved)
   }
   const offered = (await read(router, CALLS.getAmountsOut + word(given) + word(64) + path(back))).at(-1)
   const least = word((offered * 98n) / 100n)
   const until = word(Math.floor(Date.now() / 1000) + 1200)
   tell(temporary ? 'Signing it.' : allowed < given ? 'Now approve the swap in MetaMask.' : 'Waiting for you in MetaMask.')
-  return sign(
+  const { stellar } = await sign(
     () =>
       back
         ? { to: router, data: CALLS.swapExactTokensForETH + word(given) + least + word(160) + word(me) + until + path(back) }
         : { to: router, value: '0x' + given.toString(16), data: CALLS.swapExactETHForTokens + least + word(128) + word(me) + until + path(back) },
     tell,
+    moved,
   )
+  return stellar
 }
 
 /// Turns an error into something a person can act on.

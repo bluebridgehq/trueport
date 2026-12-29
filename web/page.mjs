@@ -1,15 +1,7 @@
 // Runs the page: what the person does, what the contract answers, and what the building shows.
-import { Building } from './building.mjs'
+import { $, ON_ETHEREUM, ON_STELLAR, all, building, calm, openRooms, press, rooms, write } from './common.mjs'
 import { SAMPLES } from './samples.mjs'
 import * as chain from './wallet.mjs'
-
-const $ = (id) => document.getElementById(id)
-const all = (q) => [...document.querySelectorAll(q)]
-const write = (el, text) => el.textContent !== text && (el.textContent = text)
-const press = (el, on) => el.setAttribute('aria-pressed', String(on))
-const ON_STELLAR = 'https://stellar.expert/explorer/testnet/tx/'
-const ON_ETHEREUM = 'https://etherscan.io/tx/'
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const state = {
   flow: 0, // the swap on the tower: 0 waiting, 1 to 4 a floor, 5 done
@@ -25,68 +17,7 @@ const state = {
   replay: 'idle', // idle, running, answered or problem
   run: 0,
 }
-const rooms = Object.fromEntries(all('[data-room]').map((e) => [e.dataset.room, e]))
-let building = null
-
-function change(next) {
-  Object.assign(state, next)
-  building?.set(state)
-}
-
-// The 3D building. Without it the page still works, as text.
-function build() {
-  const tags = all('.tag').map((el) => {
-    const { at, floor } = el.dataset
-    return { el, room: el.parentNode.dataset.room, floor: Number(floor), at: at.includes(',') ? at.split(',').map(Number) : at }
-  })
-  try {
-    building = new Building($('canvas'), rooms, tags, state)
-    delete document.body.dataset.flat
-  } catch (e) {
-    console.warn(e)
-    document.body.dataset.flat = 'yes'
-  }
-}
-$('canvas').addEventListener('webglcontextlost', (e) => {
-  e.preventDefault()
-  building?.stop()
-  building = null
-  document.body.dataset.flat = 'yes'
-})
-$('canvas').addEventListener('webglcontextrestored', build)
-
-for (const [name, room] of Object.entries(rooms)) {
-  let drop
-  room.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return
-    const r = room.getBoundingClientRect()
-    building?.hover(name, ((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1)
-  })
-  room.addEventListener('pointerleave', () => building?.hover('', 0, 0))
-  room.addEventListener('pointerdown', (e) => {
-    if (!building || e.target.closest('button')) return
-    drop?.()
-    const touch = e.pointerType === 'touch'
-    let { clientX: x, clientY: y } = e
-    const move = (n) => {
-      building?.drag(n.clientX - x, touch ? 0 : n.clientY - y)
-      ;({ clientX: x, clientY: y } = n)
-    }
-    if (touch) building.hover(name, 0, 0)
-    building.held = true
-    drop = () => {
-      removeEventListener('pointermove', move)
-      for (const end of ['pointerup', 'pointercancel']) removeEventListener(end, drop)
-      drop = null
-      if (!building) return
-      building.held = false
-      if (touch) building.hover('', 0, 0)
-      building.wake()
-    }
-    addEventListener('pointermove', move)
-    for (const end of ['pointerup', 'pointercancel']) addEventListener(end, drop)
-  })
-}
+const change = openRooms(state)
 
 // A real swap, told again from the top of the tower.
 const STORY = [
@@ -161,13 +92,11 @@ for (const button of all('[data-go]'))
 
 const FLOOR = 0.8 // how much of a screen each floor is read for, as in the stylesheet
 function look() {
-  $('bar').dataset.moved = scrollY > 8 ? 'yes' : 'no'
   if (pinned()) {
     const step = Math.max(0, Math.min(3, Math.round(-$('how').getBoundingClientRect().top / (innerHeight * FLOOR))))
     if (step !== state.step) show(step)
   }
   if (!chosen && !crossing && rooms.move.getBoundingClientRect().top < innerHeight * 0.45) crossing = setTimeout(() => cross(true), 1500)
-  building?.wake()
 }
 addEventListener('scroll', look, { passive: true })
 addEventListener('resize', look)
@@ -363,7 +292,7 @@ function verdict(title, more, result) {
   $('links').hidden = !result?.transaction
   $('lines').hidden = !result?.stellar
   if (!result?.stellar) return
-  $('on-ethereum').href = ON_ETHEREUM + result.hash
+  $('on-ethereum').href = ON_ETHEREUM + 'tx/' + result.hash
   $('on-stellar').href = ON_STELLAR + result.transaction
   lines(result)
 }
@@ -441,7 +370,6 @@ function sample(name) {
 for (const button of all('[data-tool]')) button.onclick = () => sample(button.dataset.tool)
 all('.address').forEach((el) => write(el, location.origin))
 
-build()
 show(0)
 sample('MetaMask')
 shop()

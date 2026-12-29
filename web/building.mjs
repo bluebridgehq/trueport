@@ -25,7 +25,8 @@ const WALL = 4.4,
   SHAFT = [3.7, -3.7],
   PITCH = 0.54,
   TURN = Math.PI / 4,
-  HALF = Math.SQRT1_2
+  HALF = Math.SQRT1_2,
+  GONE = { seen: false } // a room that is not on this page
 // The first 60 bytes of the Uniswap router's code. They are the coloured blocks on the second floor.
 const ROUTER = [
   96, 128, 96, 64, 82, 96, 4, 54, 16, 97, 1, 143, 87, 96, 0, 53, 96, 224, 28, 128, 99, 136, 3, 219, 238, 17, 97, 0, 214, 87, 128, 99, 196, 90, 1, 85, 17, 97, 0,
@@ -133,12 +134,8 @@ export class Building extends Painter {
       this.put(kind, X + x, Y + y * size, Z + z, hx * size, hy * size, hz * size, r * size, colour, TURN + yaw)
     })
   }
-  check() {
-    const bad = this.ease('bad', this.s.altered ? 1 : 0, 6),
-      go = smooth(this.since('check', 0.7, 0.7)),
-      pass = smooth(this.since('check', 1.3, 1.3)) * (1 - bad),
-      lift = go * (1 - bad)
-    // The gate. Its bar only goes up when the signature fits what was signed.
+  // The gate. Its bar only goes up when the signature fits what was signed.
+  gate(bad, lift) {
     for (const side of [-1, 1]) {
       this.stand('block', side * 2.75, 2.3, -0.2, 0.34, 2.3, 0.42, 0.1, WHITE)
       this.stand('block', side * 2.75, 0.14, -0.2, 0.56, 0.14, 0.66, 0.06, INK)
@@ -146,9 +143,10 @@ export class Building extends Painter {
     this.stand('block', 0, 4.75, -0.2, 3.25, 0.26, 0.5, 0.1, INK)
     for (let k = 0; k < 8; k++) this.stand('block', -2.1 + k * 0.6, 1.25 + lift * 2.85, -0.2, 0.3, 0.19, 0.13, 0.02, k % 2 ? WHITE : blend(SUN, RED, bad), 0.3)
     this.stand('pill', 0, 5.32, -0.2, 0.36, 0.36, 0.36, 0.36, blend(blend(GREY, SUN, lift), RED, bad), Math.max(lift, bad))
-    // The swap, as a signed letter.
-    const near = 3.1 - pass * 4.9,
-      low = 1.62
+  }
+  // What the person signed, as a letter with a seal. The seal comes off when the letter was changed.
+  letter(near, bad) {
+    const low = 1.62
     this.stand('block', 0, low, near, 1.85, 1.2, 0.09, 0.07, WHITE)
     this.stand('block', -0.55 + bad * 0.3, low + 0.62, near + 0.1, 0.85 + bad * 0.3, 0.17, 0.05, 0.04, blend(BLUE, RED, bad), bad * 0.4)
     this.stand('block', -0.2, low + 0.12, near + 0.1, 1.2, 0.09, 0.04, 0.03, SKY)
@@ -157,22 +155,44 @@ export class Building extends Painter {
     const [x, z] = facing(0, near)
     this.spots.letter = [x, low - 1.2, z]
   }
-  app() {
-    // Real bytes of the Uniswap router. The left wall is Ethereum's, and each one is carried over to the right.
+  check() {
+    const bad = this.ease('bad', this.s.altered ? 1 : 0, 6),
+      go = smooth(this.since('check', 0.7, 0.7)),
+      pass = smooth(this.since('check', 1.3, 1.3)) * (1 - bad)
+    this.gate(bad, go * (1 - bad))
+    this.letter(3.1 - pass * 4.9, bad)
+  }
+  // The page where people try to cheat. The money is behind the gate, and the letter bounces off it.
+  cheat() {
+    const { step, altered } = this.s,
+      tried = step === 'refused' ? this.since('tried', 1.1) : 0,
+      hit = step === 'asking' ? this.ease('walk', 1, 3) : this.ease('walk', 0, 9),
+      red = step === 'refused' ? smooth(tried * 5) : 0,
+      through = this.ease('through', step === 'accepted' ? 1 : 0, 4)
+    for (let i = 0; i < 9; i++)
+      this.stand('puck', -1.3 + (i % 3) * 1.3, 0.12 + 0.13 + Math.floor(i / 3) * 0.28, -3.1, 0.56, 0.12, 0.56, 0.04, i % 2 ? SUN : '#ffd658')
+    this.stand('block', 0, 0.06, -3.1, 2.3, 0.06, 0.95, 0.04, INK)
+    this.gate(red, through)
+    this.letter(3.3 - hit * 1.9 - through * 2.6 + Math.sin(tried * Math.PI) * 0.7, this.ease('torn', altered ? 1 : 0, 7))
+  }
+  // The first 60 bytes of a contract, as blocks. The left wall is Ethereum's, and each one is carried over to the right.
+  // `shown` and `carried` say how far along a block is, from 0 to 1.
+  bytes(code, shown, carried) {
     for (let i = 0; i < 60; i++) {
       const r = Math.floor(i / 10),
         c = i % 10,
-        v = ROUTER[i],
-        deep = 0.1 + (v / 255) * 0.3,
+        v = code[i] ?? 0,
+        a = shown(i),
+        deep = 0.1 + (v / 255) * 0.3 * a,
         y = 3.86 - r * 0.62,
-        tint = v > 170 ? INK : v > 95 ? BLUE : v > 40 ? SKY : SUN
-      this.put('block', -5 + deep, y, 4.35 - c * 0.76, deep, 0.25, 0.32, 0.06, tint)
-      const k = this.since('app', 0.7, 0.35 + i * 0.022),
-        e = smooth(k),
-        far = -4.35 + c * 0.76
+        tint = blend(PALE, v > 170 ? INK : v > 95 ? BLUE : v > 40 ? SKY : SUN, a),
+        near = 4.35 - c * 0.76
+      this.put('block', -5 + deep, y, near, deep, 0.25, 0.32, 0.06, tint)
+      const k = carried(i),
+        e = smooth(k)
       if (k <= 0) continue
-      const from = [-5 + deep, y, 4.35 - c * 0.76],
-        to = [far, y, -5 + deep],
+      const from = [-5 + deep, y, near],
+        to = [-near, y, -5 + deep],
         out = Math.sin(k * Math.PI) * 2.6
       this.put(
         'block',
@@ -187,9 +207,40 @@ export class Building extends Painter {
         ((1 - e) * Math.PI) / 2,
       )
     }
+  }
+  app() {
+    this.bytes(
+      ROUTER,
+      () => 1,
+      (i) => this.since('app', 0.7, 0.35 + i * 0.022),
+    )
     const [x, z] = facing(0, 1.7),
       up = back(this.since('app', 0.6, 0.1))
     if (up > 0.02) this.shop(x, 0, z, 0.92 * up)
+  }
+  // Somebody's own contract. Once it is on Stellar, a small building with it inside stands in the middle.
+  bring() {
+    const { code, step } = this.s,
+      wave = this.ease('waiting', step === 'creating' ? 1 : 0, 5)
+    this.bytes(
+      code ?? [],
+      (i) => {
+        const k = code ? smooth(this.since('found', 0.35, i * 0.012)) : 0
+        if (wave && !this.calm) this.moving = true
+        return k * (1 + (this.calm ? 0 : wave * 0.9 * Math.max(0, Math.sin(this.now * 5 - i * 0.24))))
+      },
+      (i) => (step === 'created' ? this.since('created', 0.7, i * 0.022) : 0),
+    )
+    const [x, z] = facing(0, 1.7),
+      up = (i) => (step === 'created' ? back(this.since('created', 0.5, 1.5 + i * 0.16)) : 0)
+    this.put('puck', x, 0.1, z, 2.1, 0.1, 2.1, 0.05, INK)
+    this.put('puck', x, 0.2, z, 1.9, 0.06, 1.9, 0.03, '#f4f6ff')
+    ;[SUN, INK, BLUE].forEach((colour, i) => {
+      const k = up(i)
+      if (k > 0.02) this.put('block', x, 0.62 + i * 0.86, z, 1.3 * k, 0.3 * k, 1.3 * k, 0.1, colour, TURN)
+    })
+    const k = up(3.4)
+    if (k > 0.02) this.stand('pill', 0.8, 1.55, 1.7, 0.26, 1.75 * k, 0.26, 0.26, RED, 0.2)
   }
   // The pool is behind, and what the person holds is in front.
   // `piles` is how many coins of XLM and of USDC they hold now. `gives` says which of the two they pay with.
@@ -390,6 +441,11 @@ export class Building extends Painter {
       shift = slim ? 52 : Math.min(76, w * 0.13)
     }
     if (name === 'build') wide = 17.8
+    if (name === 'field') {
+      up = 0.9 * cos + 7.6 * sin
+      down = -0.4 * cos - 7.7 * sin
+      wide = 15.4
+    }
     if (name === 'move') {
       wide = 16.6
       up = 6 * cos + 1.8 * sin
@@ -451,7 +507,7 @@ export class Building extends Painter {
       at = {}
     // The floors come together as the page opens, and part a little while a swap goes through.
     this.open = (1 - smooth(this.since('open', 1.4, 0.15))) * 1.6 + 1.4 + this.ease('open', running ? 0.7 : 0, 4)
-    for (const name of Object.keys(this.rooms)) at[name] = this.where(name)
+    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field']) at[name] = this.rooms[name] ? this.where(name) : GONE
     const { tower, build } = at,
       pinned = build.seen && build.top < H * 0.55 && build.top + build.h > H * 0.45
     if (pinned && this.on !== s.step) {
@@ -582,6 +638,15 @@ export class Building extends Painter {
     extra('replay', 7, () => {
       this.shell(0)
       this.match('compared', { run: s.run, blank: s.replay !== 'answered', busy: s.replay === 'running', wrong: s.replay === 'problem' })
+    })
+
+    extra('bring', 5, () => {
+      this.shell(0)
+      this.bring()
+    })
+    extra('cheat', 5, () => {
+      this.shell(0)
+      this.cheat()
     })
 
     this.paint(passes, W, H)

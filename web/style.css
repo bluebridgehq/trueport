@@ -101,7 +101,7 @@ input {
 button {
   cursor: pointer;
 }
-:is(a, button, input, summary):focus-visible {
+:is(a, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid #3b45c4;
   outline-offset: 3px;
   border-radius: 6px;
@@ -796,6 +796,109 @@ details p {
   padding-top: 36px;
   padding-bottom: 48px;
 }
+.bar .menu {
+  display: none;
+}
+.bar nav a[aria-current] {
+  box-shadow: inset 0 -3px #ff5b45;
+  border-radius: 8px 8px 0 0;
+}
+/* The pages that do one thing each. */
+.own h1 {
+  font-size: clamp(40px, 4.7vw, 64px);
+  line-height: 1.02;
+}
+.own .try:first-child {
+  padding-top: 40px;
+  align-items: start;
+}
+.own .try .room {
+  position: sticky;
+  top: 84px;
+  height: clamp(460px, calc(100vh - 130px), 680px);
+}
+.picks[data-wrap] {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.picks[data-wrap] button {
+  min-height: 48px;
+  padding: 0 16px;
+}
+.own .ask {
+  margin: 0;
+}
+.pair .quiet {
+  align-self: center;
+}
+.long {
+  overflow-wrap: anywhere;
+}
+.use {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.use > div {
+  display: contents;
+}
+.use label {
+  font-weight: 600;
+}
+.use :is(select, input),
+.use textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  border: 1.5px solid #7a83b5;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  padding: 0 12px;
+}
+.use textarea {
+  padding: 10px 12px;
+  font:
+    15px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.slip {
+  background: #fff;
+  border-radius: 16px;
+  font-size: 17px;
+}
+.slip :is(th, td) {
+  padding: 9px 18px;
+}
+.slip th {
+  width: 9.5em;
+}
+.slip tr:last-child > * {
+  border-bottom: 0;
+}
+.slip small {
+  display: block;
+  font-size: 15px;
+}
+.slip .changed td {
+  background: #ffe0da;
+  font-weight: 600;
+}
+.slip .changed small {
+  font-weight: 400;
+}
+.use input::placeholder {
+  color: #656a92;
+}
+.use .plain {
+  align-self: flex-start;
+  margin-top: 8px;
+}
 @media (max-width: 1080px) {
   .bar nav a {
     padding: 0 10px;
@@ -834,8 +937,42 @@ details p {
     padding-left: 20px;
     padding-right: 20px;
   }
-  .bar nav a:not(:first-child):not(:nth-child(2)) {
+  .bar .menu {
+    display: block;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    min-height: 44px;
+    padding: 0 12px;
+    font-weight: 600;
+  }
+  .bar .menu[aria-expanded='true'] {
+    background: #1b1f4e;
+    color: #fff;
+  }
+  .bar nav {
     display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    background: #fff;
+    border-bottom: 1px solid #c0c8e4;
+    padding: 8px 8px 16px;
+  }
+  .bar .menu[aria-expanded='true'] + nav {
+    display: flex;
+  }
+  .bar nav a {
+    min-height: 50px;
+    font-size: 18px;
+    padding: 0 14px;
+  }
+  .bar nav a[aria-current] {
+    box-shadow: inset 3px 0 #ff5b45;
+    border-radius: 0;
   }
   :is(.hero, .why, .who, .try, .proof, .facts, .build, .questions, .foot .wide) {
     grid-template-columns: minmax(0, 1fr);
@@ -928,6 +1065,14 @@ details p {
   .proof .room {
     order: -1;
   }
+  .own .try .room {
+    position: relative;
+    top: 0;
+    height: min(420px, 84vw);
+  }
+  .own .try:first-child {
+    padding-top: 20px;
+  }
   .facts {
     gap: 16px;
     padding-top: 28px;
@@ -960,9 +1105,6 @@ details p {
   }
 }
 @media (max-width: 480px) {
-  .bar nav a {
-    padding: 0 8px;
-  }
   .shop {
     padding: 20px;
   }
@@ -977,11 +1119,6 @@ details p {
   .deal {
     column-gap: 18px;
     font-size: 23px !important;
-  }
-}
-@media (max-width: 370px) {
-  .bar nav a:first-child {
-    display: none;
   }
 }
 @media (min-height: 1600px), (max-height: 560px) {
