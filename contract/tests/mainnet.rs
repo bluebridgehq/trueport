@@ -3,7 +3,10 @@
 //!
 //! Set CASES to a folder made by tools/collect.mjs to try other transactions.
 use serde_json::Value;
-use soroban_sdk::{testutils::EnvTestConfig, Address, Bytes, BytesN, Env, Vec as List};
+use soroban_sdk::{
+    testutils::{Address as _, EnvTestConfig},
+    Address, Bytes, BytesN, Env, Vec as List,
+};
 use verbatim::tx::encode_logs;
 use verbatim::word::Word;
 use verbatim::world::Log;
@@ -112,7 +115,7 @@ fn replays_real_transactions() {
                     });
                     e.cost_estimate().disable_resource_limits();
                     e.cost_estimate().budget().reset_unlimited();
-                    let id: Address = e.register(contract::WASM, ());
+                    let id: Address = e.register(contract::WASM, (Address::generate(&e),));
                     let client = contract::Client::new(&e, &id);
                     let (block, raw, accounts, slots, codes) = setup(&e, &c);
                     for code in codes {

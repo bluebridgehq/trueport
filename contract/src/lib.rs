@@ -6,15 +6,17 @@ pub mod gas;
 pub mod instructions;
 pub mod machine;
 pub mod precompile;
+pub mod stellar;
 pub mod tx;
 pub mod word;
 pub mod world;
 
 use alloc::vec::Vec;
 use machine::{Block, Invalid, Machine, Rules, Transaction};
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Bytes, BytesN, Env};
+use soroban_sdk::token::TokenClient;
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, Bytes, BytesN, Env};
 use word::Word;
-use world::{keccak, store_code, to_vec, Code, World};
+use world::{keccak, store_code, to_vec, Code, Key, World};
 
 /// STELLAR on a phone keypad. A signature for this network is useless on Ethereum, and the reverse.
 pub const CHAIN_ID: u64 = 7835527;
@@ -31,6 +33,7 @@ pub enum Error {
     NotEnoughGas = 5,
     BadFee = 6,
     TooBig = 7,
+    BadAmount = 8,
 }
 
 impl From<Invalid> for Error {
@@ -124,7 +127,7 @@ fn receipt(e: &Env, m: &Machine, from: &[u8; 20], r: machine::Receipt) -> Receip
     }
 }
 
-/// A call that needs no Ethereum signature, such as a preview.
+/// A call that needs no Ethereum signature: a preview, or one approved with a Stellar account.
 fn call(e: &Env, from: [u8; 20], to: Option<BytesN<20>>, value: BytesN<32>, data: Bytes, save: bool) -> Result<Receipt, Error> {
     let mut world = World::new(e, true);
     let account = world.account(&from);
@@ -149,6 +152,14 @@ fn call(e: &Env, from: [u8; 20], to: Option<BytesN<20>>, value: BytesN<32>, data
 
 #[contractimpl]
 impl Evm {
+    /// `xlm` is the Stellar contract for XLM on this network.
+    pub fn __constructor(e: Env, xlm: Address) {
+        e.storage().instance().set(&Key::Xlm, &xlm);
+        let mut world = World::new(&e, true);
+        stellar::place_gateway(&e, &mut world);
+        world.save();
+    }
+
     /// Runs a transaction exactly as an Ethereum wallet signed it. Anyone may deliver it, and any fee
     /// the signer offered goes to the Ethereum address the deliverer names.
     pub fn execute(e: Env, raw: Bytes, deliverer: BytesN<20>) -> Result<Receipt, Error> {
@@ -163,9 +174,53 @@ impl Evm {
         Ok(receipt(&e, &m, &from, r))
     }
 
+    /// Lets a Stellar account use Ethereum contracts, from the address `address_of` gives it.
+    pub fn call(e: Env, from: Address, to: Option<BytesN<20>>, value: BytesN<32>, data: Bytes) -> Result<Receipt, Error> {
+        from.require_auth();
+        call(&e, stellar::address_of(&e, &from), to, value, data, true)
+    }
+
     /// Shows what a call would do. Nothing is saved.
     pub fn view(e: Env, from: BytesN<20>, to: Option<BytesN<20>>, value: BytesN<32>, data: Bytes) -> Result<Receipt, Error> {
         call(&e, from.to_array(), to, value, data, false)
+    }
+
+    /// Moves XLM or any other Stellar token in, for an Ethereum address to use.
+    pub fn deposit(e: Env, from: Address, token: Address, to: BytesN<20>, amount: i128) -> Result<(), Error> {
+        from.require_auth();
+        if amount <= 0 {
+            return Err(Error::BadAmount);
+        }
+        let (client, me) = (TokenClient::new(&e, &token), e.current_contract_address());
+        let before = client.balance(&me);
+        client.transfer(&from, &me, &amount);
+        // Some tokens keep a cut, so only what really arrived counts.
+        let arrived = client.balance(&me) - before;
+        if arrived <= 0 || arrived > amount {
+            return Err(Error::BadAmount);
+        }
+        let mut world = World::new(&e, true);
+        let xlm: Address = e.storage().instance().get(&Key::Xlm).unwrap();
+        if token == xlm {
+            stellar::deposit_xlm(&mut world, &to.to_array(), arrived);
+        } else {
+            stellar::deposit_token(&e, &mut world, &token, &to.to_array(), arrived);
+        }
+        world.save();
+        Ok(())
+    }
+
+    /// Gives a Stellar token its ERC-20 address. Anyone may ask, and the answer is always the same.
+    pub fn link_token(e: Env, token: Address) -> BytesN<20> {
+        let mut world = World::new(&e, true);
+        let account = stellar::place_token(&e, &mut world, &token);
+        world.save();
+        BytesN::from_array(&e, &world.accounts[account].address)
+    }
+
+    /// The Ethereum address a Stellar account acts from.
+    pub fn address_of(e: Env, who: Address) -> BytesN<20> {
+        BytesN::from_array(&e, &stellar::address_of(&e, &who))
     }
 
     /// Stores contract code under its own hash. Safe for anyone to call, since the hash fixes the content.

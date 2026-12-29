@@ -2,6 +2,7 @@
 use crate::gas;
 use crate::instructions::{Run, Stop};
 use crate::precompile;
+use crate::stellar;
 use crate::word::Word;
 use crate::world::{keccak, Address, Checkpoint, Code, World};
 use alloc::{rc::Rc, vec, vec::Vec};
@@ -244,6 +245,7 @@ impl<'a> Machine<'a> {
             Some(Some(output)) => (Stop::Done, output),
             Some(None) => (Stop::Fail, Vec::new()),
             None if code.bytes.is_empty() => (Stop::Done, Vec::new()),
+            None if code.bytes[0] == 0xef => stellar::answer(self, &m, &mut gas).unwrap_or((Stop::Fail, Vec::new())),
             None => {
                 let mut run = Run::new(self, &m, &code, gas);
                 let stop = run.go();

@@ -1,8 +1,9 @@
 //! Accounts, storage and logs while a transaction runs.
 //! Every change is written to a journal first, so a failed call can be undone exactly.
+use crate::stellar::Payout;
 use crate::word::Word;
 use alloc::{rc::Rc, vec, vec::Vec};
-use soroban_sdk::{contracttype, symbol_short, Bytes, BytesN, Env};
+use soroban_sdk::{contracttype, symbol_short, Address as StellarAddress, Bytes, BytesN, Env};
 
 pub type Address = [u8; 20];
 
@@ -13,6 +14,8 @@ pub enum Key {
     /// Contract code by its hash, so identical contracts are stored once.
     Code(BytesN<32>),
     Slot(BytesN<20>, BytesN<32>),
+    /// The Stellar contract for XLM.
+    Xlm,
 }
 
 #[contracttype]
@@ -106,6 +109,7 @@ enum Undo {
 pub struct Checkpoint {
     journal: usize,
     logs: usize,
+    payouts: usize,
     refund: i64,
 }
 
@@ -118,6 +122,7 @@ pub struct World<'a> {
     index: Vec<u16>,
     transient: Vec<Transient>,
     pub logs: Vec<Log>,
+    pub payouts: Vec<Payout>,
     journal: Vec<Undo>,
     pub refund: i64,
     /// State a replay needed but was not given.
@@ -154,6 +159,7 @@ impl<'a> World<'a> {
             index: vec![0; 256],
             transient: Vec::new(),
             logs: Vec::new(),
+            payouts: Vec::new(),
             journal: Vec::with_capacity(64),
             refund: 0,
             missing: Vec::new(),
@@ -391,6 +397,7 @@ impl<'a> World<'a> {
         Checkpoint {
             journal: self.journal.len(),
             logs: self.logs.len(),
+            payouts: self.payouts.len(),
             refund: self.refund,
         }
     }
@@ -413,6 +420,7 @@ impl<'a> World<'a> {
             }
         }
         self.logs.truncate(c.logs);
+        self.payouts.truncate(c.payouts);
         self.refund = c.refund;
     }
 
@@ -433,7 +441,7 @@ impl<'a> World<'a> {
         }
     }
 
-    /// Writes what changed to Stellar storage and publishes the logs as events.
+    /// Writes what changed to Stellar storage, publishes the logs as events and makes the payouts.
     pub fn save(&self) {
         let e = self.env;
         let store = e.storage().persistent();
@@ -468,6 +476,12 @@ impl<'a> World<'a> {
                 (symbol_short!("log"), BytesN::from_array(e, &l.address), topics),
                 Bytes::from_slice(e, &l.data),
             );
+        }
+        if !self.payouts.is_empty() {
+            let xlm: StellarAddress = e.storage().instance().get(&Key::Xlm).unwrap();
+            for p in &self.payouts {
+                p.send(e, &xlm);
+            }
         }
     }
 }

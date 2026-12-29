@@ -1,5 +1,8 @@
 //! Prints what each kind of instruction costs on Stellar, in the compiled contract.
-use soroban_sdk::{testutils::EnvTestConfig, Bytes, BytesN, Env};
+use soroban_sdk::{
+    testutils::{Address as _, EnvTestConfig},
+    Address, Bytes, BytesN, Env,
+};
 
 mod contract {
     soroban_sdk::contractimport!(file = "target/wasm32v1-none/release/verbatim.wasm");
@@ -10,7 +13,7 @@ fn cost(code: &[u8]) -> f64 {
         capture_snapshot_at_drop: false,
     });
     e.cost_estimate().disable_resource_limits();
-    let client = contract::Client::new(&e, &e.register(contract::WASM, ()));
+    let client = contract::Client::new(&e, &e.register(contract::WASM, (Address::generate(&e),)));
     let mut budget = e.cost_estimate().budget();
     let data = Bytes::from_slice(&e, code);
     budget.reset_unlimited();
