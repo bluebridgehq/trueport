@@ -108,13 +108,28 @@ async function together(wallet) {
   step('two payments sent at once both arrive')
 }
 
+// Its own code is `PUSH32 time PUSH32 block ADD`, then it answers with the sum.
+async function holdsTheTime(wallet) {
+  const data = '0x607f5f5342600152607f6021534360225266015f5260205ff360c81b60425260495ff3'
+  const { contractAddress: to, blockNumber } = await (await wallet.sendTransaction({ data, maxFeePerGas: 0, maxPriorityFeePerGas: 0 })).wait(1, PATIENCE)
+  const [, time, block] = /^0x7f(.{64})7f(.{64})015f5260205ff3$/.exec(await provider.getCode(to)).map((n) => BigInt('0x' + n.replace('0x', '')))
+  const made = await provider.getBlock(blockNumber)
+  assert.equal(block, BigInt(blockNumber))
+  assert.equal(time, BigInt(made.timestamp))
+  assert.equal(BigInt(await provider.call({ to })), time + block)
+  step('a contract that writes the time and the block into its own code can be created')
+}
+
 await Promise.all(
   [0, 1, 2].map(async (type) => {
     const wallet = await funded()
     const usdc = await swaps(type, wallet)
     if (type === 0) await payment(usdc, wallet.address)
     if (type === 1) await Promise.all([mistakes(wallet), swapsBack(usdc, wallet)])
-    if (type === 2) await together(wallet)
+    if (type === 2) {
+      await together(wallet)
+      await holdsTheTime(wallet)
+    }
   }),
 )
 provider.destroy()
