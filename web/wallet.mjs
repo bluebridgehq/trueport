@@ -146,7 +146,7 @@ export async function swap(amount, back, tell) {
   await onNetwork()
   const { router } = live.uniswap
   const given = back ? stroops(amount) : wei(amount)
-  // Uniswap may only take a token its owner allowed it to, so the first swap back needs two signatures.
+  // Uniswap may only take the USDC its owner allowed it to. We ask for the exact amount, so each swap back is signed twice.
   const [allowed] = back ? await read(live.usdc.ethereum, CALLS.allowance + word(me) + word(router)) : [given]
   if (allowed < given) {
     tell(temporary ? 'Letting Uniswap take your USDC.' : 'MetaMask will ask twice. First, let Uniswap take your USDC.')
