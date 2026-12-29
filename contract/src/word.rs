@@ -75,6 +75,18 @@ impl Word {
         }
     }
 
+    /// The number must not be negative.
+    pub fn from_i128(x: i128) -> Word {
+        Word([x as u64, (x >> 64) as u64, 0, 0])
+    }
+
+    pub fn to_i128(self) -> Option<i128> {
+        if self.bits() > 127 {
+            return None;
+        }
+        Some(self.0[0] as i128 | (self.0[1] as i128) << 64)
+    }
+
     pub fn bits(&self) -> u32 {
         for i in (0..4).rev() {
             if self.0[i] != 0 {
