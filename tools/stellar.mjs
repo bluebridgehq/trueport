@@ -2,7 +2,20 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { Account, Address, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk'
+import {
+  Account,
+  Address,
+  Contract,
+  Keypair,
+  Networks,
+  Operation,
+  SorobanDataBuilder,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+} from '@stellar/stellar-sdk'
 
 const HERE = new URL('../deployment.json', import.meta.url)
 const ACCOUNT = new URL('../.account', import.meta.url)
@@ -112,6 +125,12 @@ export async function askContract(contract, fn, ...args) {
 }
 export const ask = (fn, ...args) => askContract(live.contract, fn, ...args)
 
+/// Everything a call would read or write on Stellar.
+export async function touches(fn, ...args) {
+  const s = await simulate(new Contract(live.contract).call(fn, ...args), new Account(ANYONE, '0'))
+  return [...s.transactionData.getReadOnly(), ...s.transactionData.getReadWrite()]
+}
+
 export async function codeIsStored(hash) {
   const key = list([xdr.ScVal.scvSymbol('Code'), bytes(hash)])
   return server.getContractData(live.contract, key, rpc.Durability.Persistent).then(
@@ -199,12 +218,25 @@ export const send = (fn, ...args) => submit(call(fn, args))
 export async function classic(key, ...operations) {
   const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: '10000', networkPassphrase: Networks.TESTNET })
   operations.forEach((o) => tx.addOperation(o))
-  const ready = tx.setTimeout(120).build()
+  return (await finish(tx.setTimeout(120).build(), key)).hash
+}
+
+async function finish(ready, key) {
   ready.sign(key)
-  const sent = await server.sendTransaction(ready)
-  const r = await server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 1000 })
-  if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${sent.hash}: ${r.status}`)
-  return sent.hash
+  const { hash } = await server.sendTransaction(ready)
+  const r = await server.pollTransaction(hash, { attempts: 60, sleepStrategy: () => 1000 })
+  if (r.status !== 'SUCCESS') throw new Error(`Stellar transaction ${hash}: ${r.status}`)
+  return { hash, fee: Number(r.resultXdr.feeCharged) / 1e7 }
+}
+
+/// Pays for Stellar to keep these entries for this many ledgers.
+export async function extend(keys, ledgers) {
+  const key = await payer()
+  const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: '1000000', networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.extendFootprintTtl({ extendTo: ledgers }))
+    .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
+    .setTimeout(120)
+  return finish(await server.prepareTransaction(tx.build()), key)
 }
 
 /// Tops the paying account up when it runs low, with an account the test faucet fills and we empty.
