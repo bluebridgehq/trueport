@@ -88,11 +88,12 @@ async function simulate(operation, account) {
   return s
 }
 
-/// Asks the contract something. Nothing is paid and nothing is saved.
-export async function ask(fn, ...args) {
-  const s = await simulate(new Contract(live.contract).call(fn, ...args), new Account(ANYONE, '0'))
+/// Asks a contract something. Nothing is paid and nothing is saved.
+export async function askContract(contract, fn, ...args) {
+  const s = await simulate(new Contract(contract).call(fn, ...args), new Account(ANYONE, '0'))
   return scValToNative(s.result.retval)
 }
+export const ask = (fn, ...args) => askContract(live.contract, fn, ...args)
 
 export async function codeIsStored(hash) {
   const key = list([xdr.ScVal.scvSymbol('Code'), bytes(hash)])
