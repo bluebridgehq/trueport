@@ -1,7 +1,8 @@
 # Evidence
 
 Everything here is on Stellar's public test network and can be checked without trusting us. Add a
-transaction hash to `https://stellar.expert/explorer/testnet/tx/` to see it.
+transaction hash to `https://stellar.expert/explorer/testnet/tx/` to see it. `npm run prove` checks the main
+claims again, live, in about half a minute.
 
 ## The contract
 
@@ -11,6 +12,9 @@ transaction hash to `https://stellar.expert/explorer/testnet/tx/` to see it.
 | --- | --- |
 | Code uploaded | `ba11ab1a17f5149826d5332f81d6c099ff14103ff2a6bbb951f132788bc272b3` |
 | Contract created | `f92713252377d6618f1aeb05c73eb65255266cb2a107e4b6cc45e365320ecfcc` |
+
+Building this repository gives exactly the code that is live, byte for byte. Its SHA-256 is
+`20a0aa8954fb127aa00e291191bee6c954ffa12d59f263b0e908bdb17b4465d8`, and GitHub builds and compares it on every push.
 
 ## The original Uniswap
 
