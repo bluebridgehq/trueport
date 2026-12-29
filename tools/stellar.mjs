@@ -114,7 +114,8 @@ async function offer(operation, key) {
     const ready = rpc.assembleTransaction(tx, s).build()
     ready.sign(key)
     const sent = await server.sendTransaction(ready)
-    if (sent.status === 'PENDING' || sent.status === 'DUPLICATE') return { hash: sent.hash, turn: BigInt(ready.sequence), used: s.transactionData.build().resources }
+    if (sent.status === 'PENDING' || sent.status === 'DUPLICATE')
+      return { hash: sent.hash, turn: BigInt(ready.sequence), used: s.transactionData.build().resources }
     const reason = sent.errorResult?.result?.type ?? sent.status
     if (sent.status !== 'TRY_AGAIN_LATER' && !/BadSeq/i.test(reason)) throw new Error(`Stellar did not take the transaction: ${reason}`)
     await sleep(2000 + Math.random() * 1500)
@@ -142,7 +143,7 @@ async function outcome({ hash, turn }, key) {
 // Stellar then stops it and changes nothing, so it is safe to try again.
 async function deliver(operation, key) {
   let sent, r
-  for (let failed = 0; ; ) {
+  for (let failed = 0; ;) {
     sent = await offer(operation, key)
     r = await outcome(sent, key)
     if (r?.status === 'SUCCESS') break
@@ -201,7 +202,10 @@ export async function refill(low = 3000n) {
 // Extra accounts worked out from the paying one, so people do not wait for each other.
 const helper = (n) =>
   once(async () => {
-    const seed = createHash('sha256').update((await payer()).rawSecretKey()).update(`helper ${n}`).digest()
+    const seed = createHash('sha256')
+      .update((await payer()).rawSecretKey())
+      .update(`helper ${n}`)
+      .digest()
     const key = Keypair.fromRawEd25519Seed(seed)
     await server.getAccount(key.publicKey()).catch((e) => {
       if (!/not found/i.test(e.message)) throw e

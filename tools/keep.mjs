@@ -28,7 +28,9 @@ const saved = {
   hash,
   block: Object.fromEntries(Object.entries(block).map(([k, v]) => [k, tidy(v)])),
   raw: hex(raw),
-  accounts: await Promise.all(accounts.map(async ([address, balance, nonce, h]) => ({ address: hex(address), balance: hex(balance), nonce: Number(nonce), code: await code(hex(h)) }))),
+  accounts: await Promise.all(
+    accounts.map(async ([address, balance, nonce, h]) => ({ address: hex(address), balance: hex(balance), nonce: Number(nonce), code: await code(hex(h)) })),
+  ),
   slots: slots.map((s) => s.map(hex)),
   expected,
   control: expected,

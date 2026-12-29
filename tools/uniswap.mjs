@@ -70,7 +70,9 @@ async function compare(name, { address, home }, swaps = []) {
   for (const [from, to] of swaps) theirs = theirs.replaceAll(from.slice(2).toLowerCase(), to.slice(2).toLowerCase())
   const ours = hex(await ask('code', bytes(address)))
   if (!same(ours, theirs)) throw new Error(`${name} is not the same code as on Ethereum`)
-  console.log(`   ${name}: all ${ours.length / 2 - 1} bytes are the same as on Ethereum${swaps.length ? ', apart from the two addresses given at creation' : ''}`)
+  console.log(
+    `   ${name}: all ${ours.length / 2 - 1} bytes are the same as on Ethereum${swaps.length ? ', apart from the two addresses given at creation' : ''}`,
+  )
 }
 
 async function setup() {
@@ -97,7 +99,11 @@ async function setup() {
     key,
     Operation.changeTrust({ asset: USDC }),
     Operation.pathPaymentStrictReceive({
-      sendAsset: Asset.native(), sendMax: '1500', destination: key.publicKey(), destAsset: USDC, destAmount: formatUnits(dollars, 7),
+      sendAsset: Asset.native(),
+      sendMax: '1500',
+      destination: key.publicKey(),
+      destAsset: USDC,
+      destAmount: formatUnits(dollars, 7),
     }),
   )
   console.log(`Got ${short(dollars)} test USDC\n   ${explorer(bought)}`)
@@ -109,7 +115,13 @@ async function setup() {
   record({
     usdc: { stellar: usdc, ethereum: token },
     xlmPriceFeed: { stellar: PRICES, ethereum: feed },
-    uniswap: { weth: weth.address, factory: factory.address, router: router.address, pair, created: { weth: weth.tx, factory: factory.tx, router: router.tx, pool: pool.hash } },
+    uniswap: {
+      weth: weth.address,
+      factory: factory.address,
+      router: router.address,
+      pair,
+      created: { weth: weth.tx, factory: factory.tx, router: router.tx, pool: pool.hash },
+    },
   })
 }
 

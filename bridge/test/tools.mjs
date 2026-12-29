@@ -6,8 +6,26 @@ import { Contract, JsonRpcProvider, Wallet, formatEther, formatUnits, parseEther
 const live = JSON.parse(readFileSync(new URL('../../deployment.json', import.meta.url)))
 const provider = new JsonRpcProvider(process.argv[2] ?? 'http://localhost:8790', live.chainId, { staticNetwork: true, pollingInterval: 1000 })
 const { router, weth, pair } = live.uniswap
-const dollars = (wallet) => new Contract(live.usdc.ethereum, ['function balanceOf(address) view returns (uint256)', 'function symbol() view returns (string)', 'function transfer(address, uint256) returns (bool)', 'event Transfer(address indexed from, address indexed to, uint256 value)'], wallet)
-const exchange = (wallet) => new Contract(router, ['function getAmountsOut(uint256, address[]) view returns (uint256[])', 'function swapExactETHForTokens(uint256, address[], address, uint256) payable returns (uint256[])'], wallet)
+const dollars = (wallet) =>
+  new Contract(
+    live.usdc.ethereum,
+    [
+      'function balanceOf(address) view returns (uint256)',
+      'function symbol() view returns (string)',
+      'function transfer(address, uint256) returns (bool)',
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    ],
+    wallet,
+  )
+const exchange = (wallet) =>
+  new Contract(
+    router,
+    [
+      'function getAmountsOut(uint256, address[]) view returns (uint256[])',
+      'function swapExactETHForTokens(uint256, address[], address, uint256) payable returns (uint256[])',
+    ],
+    wallet,
+  )
 const step = (what) => console.log('ok  ' + what)
 
 const path = [weth, live.usdc.ethereum]
@@ -23,7 +41,11 @@ async function funded() {
 async function swaps(type, wallet) {
   const [usdc, uniswap] = [dollars(wallet), exchange(wallet)]
   const [, offer] = await uniswap.getAmountsOut(parseEther('5'), path)
-  const sent = await uniswap.swapExactETHForTokens((offer * 95n) / 100n, path, wallet.address, soon(), { value: parseEther('5'), type, ...(type < 2 && { gasPrice: 0 }) })
+  const sent = await uniswap.swapExactETHForTokens((offer * 95n) / 100n, path, wallet.address, soon(), {
+    value: parseEther('5'),
+    type,
+    ...(type < 2 && { gasPrice: 0 }),
+  })
   const receipt = await sent.wait()
   const got = await usdc.balanceOf(wallet.address)
   assert.equal(receipt.status, 1)
@@ -57,8 +79,13 @@ async function mistakes(wallet) {
 async function together(wallet) {
   const shop = Wallet.createRandom().address
   const nonce = await wallet.getNonce()
-  const both = [0, 1].map((i) => wallet.sendTransaction({ to: shop, value: parseEther('1'), nonce: nonce + i, gasLimit: 21000, gasPrice: 0, type: 0 }).then((t) => t.wait()))
-  assert.deepEqual((await Promise.all(both)).map((r) => r.status), [1, 1])
+  const both = [0, 1].map((i) =>
+    wallet.sendTransaction({ to: shop, value: parseEther('1'), nonce: nonce + i, gasLimit: 21000, gasPrice: 0, type: 0 }).then((t) => t.wait()),
+  )
+  assert.deepEqual(
+    (await Promise.all(both)).map((r) => r.status),
+    [1, 1],
+  )
   assert.equal(await provider.getBalance(shop), parseEther('2'))
   step('two payments sent at once both arrive')
 }

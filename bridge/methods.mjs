@@ -48,9 +48,26 @@ async function block(at) {
   if (!l) return null
   const transactions = [...known.values()].filter((t) => t.block === l.sequence).map((t) => t.hash)
   return {
-    number: quantity(l.sequence), hash: '0x' + l.hash, parentHash: EMPTY, timestamp: quantity(l.ledgerCloseTime), gasLimit: quantity(MAX_GAS),
-    gasUsed: '0x0', difficulty: '0x0', totalDifficulty: '0x0', nonce: '0x0000000000000000', miner: NOBODY, extraData: '0x', size: '0x0',
-    logsBloom: NO_BLOOM, sha3Uncles: EMPTY, stateRoot: EMPTY, receiptsRoot: EMPTY, transactionsRoot: EMPTY, mixHash: EMPTY, transactions, uncles: [],
+    number: quantity(l.sequence),
+    hash: '0x' + l.hash,
+    parentHash: EMPTY,
+    timestamp: quantity(l.ledgerCloseTime),
+    gasLimit: quantity(MAX_GAS),
+    gasUsed: '0x0',
+    difficulty: '0x0',
+    totalDifficulty: '0x0',
+    nonce: '0x0000000000000000',
+    miner: NOBODY,
+    extraData: '0x',
+    size: '0x0',
+    logsBloom: NO_BLOOM,
+    sha3Uncles: EMPTY,
+    stateRoot: EMPTY,
+    receiptsRoot: EMPTY,
+    transactionsRoot: EMPTY,
+    mixHash: EMPTY,
+    transactions,
+    uncles: [],
   }
 }
 
@@ -68,8 +85,16 @@ async function deliver(raw, t) {
   const logs = events.map((e) => ethereumLog(e.body.v0.topics, e.body.v0.data, place)).filter(Boolean)
   logs.forEach((log, i) => (log.logIndex = quantity(i)))
   return {
-    ...t, waiting: false, stellar: r.hash, block: r.ledger, blockHash: place.blockHash, logs, ok: r.value.ok, gasUsed: Number(r.value.gas_used),
-    signer: hex(r.value.from), created: r.value.created ? hex(r.value.created) : null,
+    ...t,
+    waiting: false,
+    stellar: r.hash,
+    block: r.ledger,
+    blockHash: place.blockHash,
+    logs,
+    ok: r.value.ok,
+    gasUsed: Number(r.value.gas_used),
+    signer: hex(r.value.from),
+    created: r.value.created ? hex(r.value.created) : null,
   }
 }
 
@@ -103,8 +128,19 @@ async function accept([raw]) {
   // Try it for free first, so a wallet hears about a mistake at once. That is not possible behind another one.
   if (!waitingFrom(from)) await ask('execute', bytes(raw), await operator()).catch((e) => Promise.reject(translate(e)))
   const t = {
-    hash, waiting: true, from, to: tx.to?.toLowerCase() ?? null, nonce: tx.nonce, value: quantity(tx.value), gas: quantity(tx.gasLimit), input: tx.data,
-    type: quantity(tx.type), gasPrice: quantity(tx.gasPrice ?? tx.maxFeePerGas ?? 0), r: tx.signature.r, s: tx.signature.s, v: quantity(tx.signature.v),
+    hash,
+    waiting: true,
+    from,
+    to: tx.to?.toLowerCase() ?? null,
+    nonce: tx.nonce,
+    value: quantity(tx.value),
+    gas: quantity(tx.gasLimit),
+    input: tx.data,
+    type: quantity(tx.type),
+    gasPrice: quantity(tx.gasPrice ?? tx.maxFeePerGas ?? 0),
+    r: tx.signature.r,
+    s: tx.signature.s,
+    v: quantity(tx.signature.v),
   }
   remember(t)
   deliver(raw, t).then(
@@ -143,7 +179,10 @@ async function logs([f]) {
   return found
     .map((e, i) =>
       ethereumLog(e.topic, e.value, {
-        blockNumber: quantity(e.ledger), blockHash: EMPTY, logIndex: quantity(i), transactionHash: byStellarHash.get(e.txHash) ?? '0x' + e.txHash,
+        blockNumber: quantity(e.ledger),
+        blockHash: EMPTY,
+        logIndex: quantity(i),
+        transactionHash: byStellarHash.get(e.txHash) ?? '0x' + e.txHash,
       }),
     )
     .filter((log) => log && fits(log))
@@ -198,9 +237,20 @@ const METHODS = {
     const t = known.get(h)
     if (!t?.block) return null
     return {
-      transactionHash: h, transactionIndex: '0x0', blockHash: t.blockHash, blockNumber: quantity(t.block), from: t.signer, to: t.to, type: t.type,
-      gasUsed: quantity(t.gasUsed), cumulativeGasUsed: quantity(t.gasUsed), effectiveGasPrice: t.gasPrice, contractAddress: t.created, logs: t.logs,
-      logsBloom: NO_BLOOM, status: t.ok ? '0x1' : '0x0',
+      transactionHash: h,
+      transactionIndex: '0x0',
+      blockHash: t.blockHash,
+      blockNumber: quantity(t.block),
+      from: t.signer,
+      to: t.to,
+      type: t.type,
+      gasUsed: quantity(t.gasUsed),
+      cumulativeGasUsed: quantity(t.gasUsed),
+      effectiveGasPrice: t.gasPrice,
+      contractAddress: t.created,
+      logs: t.logs,
+      logsBloom: NO_BLOOM,
+      status: t.ok ? '0x1' : '0x0',
     }
   },
   /// Where a wallet's transaction ended up on Stellar.

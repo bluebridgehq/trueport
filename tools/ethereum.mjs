@@ -47,7 +47,12 @@ export async function askAll(calls) {
   return answers
 }
 
-export const pad = (hex, bytes = 32) => '0x' + hex.slice(2).padStart(bytes * 2, '0').toLowerCase()
+export const pad = (hex, bytes = 32) =>
+  '0x' +
+  hex
+    .slice(2)
+    .padStart(bytes * 2, '0')
+    .toLowerCase()
 
 // Ethereum's formula for the price of blob space (EIP-4844), with the fraction in force since January 2026.
 function blobBaseFee(excess, fraction = 11684671n) {

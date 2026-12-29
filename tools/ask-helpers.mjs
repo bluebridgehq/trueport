@@ -29,13 +29,26 @@ signatures.push(random() + word(26) + random() + random(), signatures[0].slice(0
 const texts = [0, 1, 55, 56, 63, 64, 65, 119, 120, 300].map((n) => hex(randomBytes(n)))
 
 const powers = []
-for (const [b, e, m] of [[32, 32, 32], [32, 1, 32], [1, 32, 32], [20, 7, 9], [0, 32, 32], [32, 0, 32], [32, 32, 0], [5, 5, 1]])
+for (const [b, e, m] of [
+  [32, 32, 32],
+  [32, 1, 32],
+  [1, 32, 32],
+  [20, 7, 9],
+  [0, 32, 32],
+  [32, 0, 32],
+  [32, 32, 0],
+  [5, 5, 1],
+])
   for (let i = 0; i < 2; i++) powers.push(word(b) + word(e) + word(m) + hex(randomBytes(b + e + m)))
 powers.push(word(32) + word(32) + word(32) + random() + word(number(random()) >> 200n) + word(0), word(1) + word(1), '')
 
 const one = word(1) + word(2)
 const points = [one, word(0) + word(0)]
-for (const r of await run(7, [random(), random(), random()].map((k) => one + k))) points.push(r.output.slice(2))
+for (const r of await run(
+  7,
+  [random(), random(), random()].map((k) => one + k),
+))
+  points.push(r.output.slice(2))
 const adds = points.flatMap((a) => points.map((b) => a + b))
 adds.push(word(1) + word(3) + one, word(P + 1n) + word(2) + one, one, '')
 const muls = points.map((p) => p + random())
@@ -46,9 +59,19 @@ const g2 = [
   0x1800deef121f1e76426a00665e5c4479674322d4f75edadd46debd5cd992f6edn,
   0x090689d0585ff075ec9e99ad690c3395bc4b313370b38ef355acdadcd122975bn,
   0x12c85ea5db8c6deb4aab71808dcb408fe3d1e7690c43d37b4ce6cc0166fa7daan,
-].map(word).join('')
+]
+  .map(word)
+  .join('')
 const minus = (p) => p.slice(0, 64) + word(P - number(p.slice(64)))
-const pairs = ['', one + g2, one + g2 + minus(one) + g2, points[2] + g2 + minus(points[2]) + g2, points[2] + g2 + points[3] + g2, word(1) + word(1) + g2, one + g2.slice(2)]
+const pairs = [
+  '',
+  one + g2,
+  one + g2 + minus(one) + g2,
+  points[2] + g2 + minus(points[2]) + g2,
+  points[2] + g2 + points[3] + g2,
+  word(1) + word(1) + g2,
+  one + g2.slice(2),
+]
 
 const passkeys = []
 for (let i = 0; i < 4; i++) {
@@ -62,7 +85,17 @@ for (let i = 0; i < 4; i++) {
 passkeys.push(passkeys[0].slice(2), passkeys[0].slice(0, 64) + word(0) + passkeys[0].slice(128))
 
 const all = []
-for (const [helper, inputs] of [[1, signatures], [2, texts], [3, texts], [4, texts], [5, powers], [6, adds], [7, muls], [8, pairs], [0x100, passkeys]])
+for (const [helper, inputs] of [
+  [1, signatures],
+  [2, texts],
+  [3, texts],
+  [4, texts],
+  [5, powers],
+  [6, adds],
+  [7, muls],
+  [8, pairs],
+  [0x100, passkeys],
+])
   all.push(...(await run(helper, inputs)))
 writeFileSync(process.argv[2], JSON.stringify(all, null, 1))
 console.log(all.length, 'answers saved,', all.filter((a) => !a.ok).length, 'of them refusals')
