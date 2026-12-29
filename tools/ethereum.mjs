@@ -103,7 +103,7 @@ export async function buildCase({ t, receipt, raw, block }) {
   }
 }
 
-const plain = (logs) => logs.map((l) => ({ address: l.address, topics: l.topics, data: l.data }))
+export const plain = (logs) => logs.map((l) => ({ address: l.address, topics: l.topics, data: l.data }))
 
 export async function addState(state, wanted, before) {
   let accounts = []
