@@ -19,9 +19,13 @@ npm install
 npm start          # then open http://localhost:8790
 ```
 
-The page shows how it works, swaps test XLM for test USDC through the original Uniswap, and runs real
+The page shows how it works, swaps test XLM for test USDC and back through the original Uniswap, and runs real
 Ethereum transactions again on Stellar. You can sign with MetaMask, or with a temporary wallet that the page
 makes for you.
+
+On Ethereum, traders keep a pool's price right because they earn from it. Nobody does that on a test network, so
+the server does: when the pool is 1% or more away from Stellar's price feed, an account of ours trades the
+difference through the same Uniswap router as everyone else.
 
 The same things work without a browser:
 
@@ -75,7 +79,7 @@ this, and `npm run prove`, on every push.
 | `contract` | The Stellar contract and its tests |
 | `web` | The page. It is plain HTML, CSS and JavaScript, with nothing to build |
 | `bridge` | Serves the page, and lets MetaMask and other Ethereum tools talk to the contract. It never holds a user's key |
-| `tools` | The replay, the Uniswap setup and swap, and deployment |
+| `tools` | The replay, the Uniswap setup and swap, keeping the pool's price, and deployment |
 
 The bridge remembers only the transactions sent through it. The contract itself checks every signature.
 

@@ -34,6 +34,9 @@ addresses given at creation differ, because they point at the copies on Stellar.
 | That USDC sent out to the ordinary Stellar account | `964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e` |
 | 10 XLM traded for 1.0412 USDC, signed with an Ethereum key in the wallet page | `64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf` |
 | 10 XLM traded for 1.021258 USDC, approved by a person in MetaMask | `d8690286e3e40991b315e423f45c9683a58d0970f394b03aa5e21a5dc7e61c68` |
+| Uniswap allowed to take 1.9479 USDC, signed with an Ethereum key in the wallet page | `0807adc99e5c5c090b2eea839a63b53fbde521d50195d33ca5f6f44730191dc7` |
+| That USDC traded back for 17.62 XLM | `3f8010546405177ebec32ca1d760d2a39db72201f634a8603d1b39fb347724fb` |
+| The pool brought back from 0.0868 to 0.1095, the real price, by an account of ours | `4c0119f06daf070545c842f2a326ef04b171695c221cdeb3f6813f345375fb0c` |
 
 ## Ethereum transactions replayed
 
