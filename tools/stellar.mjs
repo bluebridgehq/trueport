@@ -164,17 +164,24 @@ export async function codeIsStored(hash) {
   )
 }
 
-// Another program may be using the same account, in which case Stellar asks us to come back later.
+// Another program may be using the same account, in which case Stellar asks us to come back later. It says the same about
+// a transaction that already went in, when only the answer to it got lost, so we look for that one before making another.
 async function offer(operation, key) {
+  let last
   for (let attempt = 0; attempt < 15; attempt++) {
-    const tx = build(await server.getAccount(key.publicKey()), operation)
+    const account = await server.getAccount(key.publicKey())
+    if (last && BigInt(account.sequenceNumber()) >= last.turn) {
+      await sleep(3000)
+      if ((await server.getTransaction(last.hash)).status !== 'NOT_FOUND') return last
+    }
+    const tx = build(account, operation)
     const s = await server.simulateTransaction(tx)
     if (rpc.Api.isSimulationError(s)) throw refused(s.error)
     const ready = rpc.assembleTransaction(tx, s).build()
     ready.sign(key)
     const sent = await server.sendTransaction(ready)
-    if (sent.status === 'PENDING' || sent.status === 'DUPLICATE')
-      return { hash: sent.hash, turn: BigInt(ready.sequence), used: s.transactionData.build().resources }
+    last = { hash: sent.hash, turn: BigInt(ready.sequence), used: s.transactionData.build().resources }
+    if (sent.status === 'PENDING' || sent.status === 'DUPLICATE') return last
     const reason = sent.errorResult?.result?.type ?? sent.status
     if (sent.status !== 'TRY_AGAIN_LATER' && !/BadSeq/i.test(reason)) throw new Error(`Stellar did not take the transaction: ${reason}`)
     await sleep(2000 + Math.random() * 1500)
