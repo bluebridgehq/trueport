@@ -514,9 +514,10 @@ button {
   gap: 12px;
 }
 .deal {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  white-space: nowrap;
   font-size: clamp(26px, 2.5vw, 34px) !important;
   line-height: 1.1;
 }
@@ -958,7 +959,27 @@ details p {
     display: none;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
+  .bar nav a {
+    padding: 0 8px;
+  }
+  .shop {
+    padding: 20px;
+  }
+  .shop .switch {
+    align-self: stretch;
+  }
+  .shop .switch button {
+    flex: 1;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+  .deal {
+    column-gap: 18px;
+    font-size: 23px !important;
+  }
+}
+@media (max-width: 370px) {
   .bar nav a:first-child {
     display: none;
   }
