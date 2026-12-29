@@ -296,7 +296,7 @@ const working = ({ step, place, contracts }) =>
     waiting: place > 1 ? `${capital(some(place - 1, 'comparison'))} before yours.` : 'Yours is next.',
     reading: 'Reading what it started from on Ethereum.',
     copying: `Copying the code of ${some(contracts, 'contract')} to Stellar.`,
-    running: 'This takes a few seconds.',
+    running: 'This usually takes about 10 seconds.',
   })[step]
 
 function summary({ swaps, payments, contracts, ethereum }) {
