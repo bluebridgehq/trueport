@@ -134,6 +134,23 @@ impl Word {
         }
     }
 
+    fn mul_wide(self, o: Word) -> [u64; 8] {
+        let mut r = [0u64; 8];
+        for i in 0..4 {
+            if self.0[i] == 0 {
+                continue;
+            }
+            let mut carry = 0u128;
+            for j in 0..4 {
+                let t = self.0[i] as u128 * o.0[j] as u128 + r[i + j] as u128 + carry;
+                r[i + j] = t as u64;
+                carry = t >> 64;
+            }
+            r[i + 4] = carry as u64;
+        }
+        r
+    }
+
     pub fn mul(self, o: Word) -> Word {
         match (self.small(), o.small()) {
             (Some(a), Some(b)) => {
@@ -210,6 +227,32 @@ impl Word {
         } else {
             r
         }
+    }
+
+    pub fn add_mod(self, o: Word, m: Word) -> Word {
+        if m.is_zero() {
+            return Word::ZERO;
+        }
+        let (s, carry) = self.add_carry(o);
+        divide(&[s.0[0], s.0[1], s.0[2], s.0[3], carry as u64, 0, 0, 0], m).1
+    }
+
+    pub fn mul_mod(self, o: Word, m: Word) -> Word {
+        if m.is_zero() {
+            return Word::ZERO;
+        }
+        divide(&self.mul_wide(o), m).1
+    }
+
+    pub fn pow(self, exponent: Word) -> Word {
+        let (mut base, mut r) = (self, Word::ONE);
+        for i in 0..exponent.bits() {
+            if exponent.0[i as usize / 64] >> (i % 64) & 1 == 1 {
+                r = r.mul(base);
+            }
+            base = base.mul(base);
+        }
+        r
     }
 
     pub fn shl(self, n: u32) -> Word {
