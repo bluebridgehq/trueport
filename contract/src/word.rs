@@ -165,6 +165,27 @@ impl Word {
         Word::ZERO.sub(self)
     }
 
+    /// Dividing by zero gives zero, as Ethereum defines it.
+    pub fn div_rem(self, o: Word) -> (Word, Word) {
+        match (self.small(), o.small()) {
+            (_, Some(0)) => (Word::ZERO, Word::ZERO),
+            (Some(a), Some(b)) => (Word::new(a / b), Word::new(a % b)),
+            _ if self.lt(&o) => (Word::ZERO, self),
+            _ => self.div_long(o),
+        }
+    }
+
+    #[inline(never)]
+    fn div_long(self, o: Word) -> (Word, Word) {
+        // Older contracts divide by a power of two to read which function was called.
+        let top = o.bits() - 1;
+        if o == Word::ONE.shl(top) {
+            return (self.shr(top), self.zip(o.sub(Word::ONE), |x, y| x & y));
+        }
+        let n = self.0;
+        divide(&[n[0], n[1], n[2], n[3], 0, 0, 0, 0], o)
+    }
+
     pub fn shl(self, n: u32) -> Word {
         if n > 255 {
             return Word::ZERO;
@@ -252,4 +273,97 @@ impl Word {
             _ => 0,
         }
     }
+}
+
+fn digits(w: &[u64]) -> [u32; 17] {
+    let mut d = [0; 17];
+    for (i, x) in w.iter().enumerate() {
+        d[2 * i] = *x as u32;
+        d[2 * i + 1] = (*x >> 32) as u32;
+    }
+    d
+}
+
+fn length(d: &[u32]) -> usize {
+    d.iter().rposition(|x| *x != 0).map_or(0, |i| i + 1)
+}
+
+fn word(d: &[u32]) -> Word {
+    let mut w = [0; 4];
+    for i in 0..4 {
+        w[i] = d[2 * i] as u64 | (d[2 * i + 1] as u64) << 32;
+    }
+    Word(w)
+}
+
+/// Long division on 32 bit digits (Knuth's algorithm D), which keeps every step inside
+/// a native 64 bit division. The divisor must not be zero.
+fn divide(n: &[u64; 8], d: Word) -> (Word, Word) {
+    let mut u = digits(n);
+    let mut v = digits(&d.0);
+    let (nl, dl) = (length(&u), length(&v));
+    let mut q = [0u32; 17];
+    if nl < dl {
+        return (Word::ZERO, word(&u));
+    }
+    if dl == 1 {
+        let (by, mut rest) = (v[0] as u64, 0u64);
+        for i in (0..nl).rev() {
+            let t = rest << 32 | u[i] as u64;
+            q[i] = (t / by) as u32;
+            rest = t % by;
+        }
+        return (word(&q), Word::new(rest));
+    }
+    let shift = v[dl - 1].leading_zeros();
+    if shift > 0 {
+        for i in (1..dl).rev() {
+            v[i] = v[i] << shift | v[i - 1] >> (32 - shift);
+        }
+        v[0] <<= shift;
+        for i in (1..=nl).rev() {
+            u[i] = u[i] << shift | u[i - 1] >> (32 - shift);
+        }
+        u[0] <<= shift;
+    }
+    let (first, second) = (v[dl - 1] as u64, v[dl - 2] as u64);
+    for j in (0..=nl - dl).rev() {
+        let top = (u[j + dl] as u64) << 32 | u[j + dl - 1] as u64;
+        let (mut guess, mut rest) = (top / first, top % first);
+        while guess >> 32 != 0 || guess * second > (rest << 32 | u[j + dl - 2] as u64) {
+            guess -= 1;
+            rest += first;
+            if rest >> 32 != 0 {
+                break;
+            }
+        }
+        let (mut carry, mut borrow) = (0u64, 0i64);
+        for i in 0..dl {
+            let p = guess * v[i] as u64 + carry;
+            carry = p >> 32;
+            let t = u[i + j] as i64 - borrow - (p as u32) as i64;
+            u[i + j] = t as u32;
+            borrow = (t < 0) as i64;
+        }
+        let t = u[j + dl] as i64 - borrow - carry as i64;
+        u[j + dl] = t as u32;
+        if t < 0 {
+            guess -= 1;
+            let mut carry = 0u64;
+            for i in 0..dl {
+                let t = u[i + j] as u64 + v[i] as u64 + carry;
+                u[i + j] = t as u32;
+                carry = t >> 32;
+            }
+            u[j + dl] = u[j + dl].wrapping_add(carry as u32);
+        }
+        q[j] = guess as u32;
+    }
+    if shift > 0 {
+        for i in 0..dl {
+            u[i] = u[i] >> shift | u[i + 1] << (32 - shift);
+        }
+    }
+    u[dl..].fill(0);
+    (word(&q), word(&u))
 }
