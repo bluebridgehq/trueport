@@ -1,0 +1,209 @@
+//! One small function per Ethereum instruction, reached through a table.
+//!
+//! The shape matters. Stellar's meter charges for a whole function body when it is entered, including
+//! the branches that are not taken, so one large `match` pays for every instruction at every step.
+//! Written that way a step cost about 60,000 units. Small functions bring it down to a few hundred.
+use crate::gas;
+use crate::machine::{Machine, Message};
+use crate::word::Word;
+use crate::world::Code;
+use alloc::vec::Vec;
+
+/// Why a contract stopped running.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    Done,
+    /// The contract refused. Unused gas goes back to the caller.
+    Revert,
+    /// Broke a rule or ran out of gas. All gas given to the call is lost.
+    Fail,
+}
+
+pub type Next = Result<(), Stop>;
+
+/// One contract while it runs.
+pub struct Run<'r, 'e> {
+    pub machine: &'r mut Machine<'e>,
+    pub call: &'r Message,
+    pub code: &'r Code,
+    pub pc: usize,
+    pub gas: u64,
+    pub stack: Vec<Word>,
+    pub memory: Vec<u8>,
+    /// What the last inner call gave back.
+    pub returned: Vec<u8>,
+    pub output: Vec<u8>,
+}
+
+impl<'r, 'e> Run<'r, 'e> {
+    pub fn new(machine: &'r mut Machine<'e>, call: &'r Message, code: &'r Code, gas: u64) -> Run<'r, 'e> {
+        Run {
+            machine,
+            call,
+            code,
+            pc: 0,
+            gas,
+            stack: Vec::with_capacity(64),
+            memory: Vec::with_capacity(512),
+            returned: Vec::new(),
+            output: Vec::new(),
+        }
+    }
+
+    pub fn go(&mut self) -> Stop {
+        loop {
+            let op = self.code.bytes.get(self.pc).copied().unwrap_or(0);
+            let i = &TABLE[op as usize];
+            let height = self.stack.len();
+            if height < i.takes as usize || height > i.room as usize || self.gas < i.gas as u64 {
+                return Stop::Fail;
+            }
+            self.pc += 1;
+            self.gas -= i.gas as u64;
+            if let Err(stop) = (i.run)(self) {
+                return stop;
+            }
+        }
+    }
+
+    /// The table has already made sure that enough values are there.
+    #[inline(always)]
+    pub fn pop(&mut self) -> Word {
+        self.stack.pop().unwrap_or_default()
+    }
+
+    #[inline(always)]
+    fn put(&mut self, w: Word) -> Next {
+        self.stack.push(w);
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn put_small(&mut self, x: u64) -> Next {
+        self.put(Word::new(x))
+    }
+
+    #[inline(always)]
+    pub fn charge(&mut self, gas: u64) -> Next {
+        if self.gas < gas {
+            return Err(Stop::Fail);
+        }
+        self.gas -= gas;
+        Ok(())
+    }
+}
+
+#[inline(always)]
+fn two(r: &mut Run, make: impl Fn(Word, Word) -> Word) -> Next {
+    let a = r.pop();
+    if let Some(b) = r.stack.last_mut() {
+        *b = make(a, *b);
+    }
+    Ok(())
+}
+
+#[inline(always)]
+fn one(r: &mut Run, make: impl Fn(Word) -> Word) -> Next {
+    if let Some(a) = r.stack.last_mut() {
+        *a = make(*a);
+    }
+    Ok(())
+}
+
+/// Instructions that turn the top two values into one.
+macro_rules! pairs {
+    ($($name:ident: |$a:ident, $b:ident| $made:expr;)*) => {
+        $(fn $name(r: &mut Run) -> Next {
+            two(r, |$a, $b| $made)
+        })*
+    };
+}
+
+pairs! {
+    add: |a, b| a.add(b);
+    mul: |a, b| a.mul(b);
+    sub: |a, b| a.sub(b);
+    div: |a, b| a.div_rem(b).0;
+    sdiv: |a, b| a.sdiv(b);
+    rem: |a, b| a.div_rem(b).1;
+    srem: |a, b| a.srem(b);
+    sign_extend: |byte, x| x.sign_extend(byte);
+}
+
+fn stop(_: &mut Run) -> Next {
+    Err(Stop::Done)
+}
+
+fn unknown(_: &mut Run) -> Next {
+    Err(Stop::Fail)
+}
+
+fn add_mod(r: &mut Run) -> Next {
+    let (a, b) = (r.pop(), r.pop());
+    one(r, |n| a.add_mod(b, n))
+}
+
+fn mul_mod(r: &mut Run) -> Next {
+    let (a, b) = (r.pop(), r.pop());
+    one(r, |n| a.mul_mod(b, n))
+}
+
+fn exp(r: &mut Run) -> Next {
+    let (base, exponent) = (r.pop(), r.pop());
+    r.charge(50 * exponent.bits().div_ceil(8) as u64)?;
+    r.put(base.pow(exponent))
+}
+
+fn drop_top(r: &mut Run) -> Next {
+    r.pop();
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+struct Instruction {
+    run: fn(&mut Run) -> Next,
+    /// Fixed cost. Costs that depend on the values are charged by the function.
+    gas: u16,
+    takes: u8,
+    /// The tallest stack it can start from without passing Ethereum's limit of 1024.
+    room: u16,
+}
+
+static TABLE: [Instruction; 256] = table();
+
+const fn table() -> [Instruction; 256] {
+    let mut t = [Instruction {
+        run: unknown,
+        gas: 0,
+        takes: 0,
+        room: 1024,
+    }; 256];
+    macro_rules! set {
+        ($($first:literal $(..= $last:literal)?: $run:ident, $gas:literal, $takes:literal, $leaves:literal;)*) => {$({
+            let mut _last = $first;
+            $(_last = $last;)?
+            let mut op = $first;
+            while op <= _last {
+                t[op] = Instruction { run: $run, gas: $gas, takes: $takes, room: 1024 + $takes - $leaves };
+                op += 1;
+            }
+        })*};
+    }
+    // Code, function, gas, how many values it takes, how many it leaves.
+    set! {
+        0x00: stop, 0, 0, 0;
+        0x01: add, 3, 2, 1;
+        0x02: mul, 5, 2, 1;
+        0x03: sub, 3, 2, 1;
+        0x04: div, 5, 2, 1;
+        0x05: sdiv, 5, 2, 1;
+        0x06: rem, 5, 2, 1;
+        0x07: srem, 5, 2, 1;
+        0x08: add_mod, 8, 3, 1;
+        0x09: mul_mod, 8, 3, 1;
+        0x0a: exp, 10, 2, 1;
+        0x0b: sign_extend, 5, 2, 1;
+        0x50: drop_top, 2, 1, 0;
+    }
+    t
+}

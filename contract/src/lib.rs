@@ -3,6 +3,7 @@
 extern crate alloc;
 
 pub mod gas;
+pub mod instructions;
 pub mod machine;
 pub mod precompile;
 pub mod tx;
