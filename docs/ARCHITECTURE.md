@@ -35,6 +35,7 @@ flowchart TD
 | --- | --- | --- |
 | The contract | `contract/src` | Holds the money and makes every decision |
 | The server | `bridge` | Speaks Ethereum's language to wallets, passes signed transactions on, serves the page |
+| The guard | `guard` | Lets a Stellar pool ask the Ethereum original before it finishes a trade |
 | The page | `web` | Plain HTML, CSS and JavaScript, with nothing to build |
 | The commands | `tools` | Replay, bring a contract, swap, deploy, and prove our claims |
 
@@ -137,6 +138,44 @@ contract cannot check that the node told the truth.
 Some transactions only work after an earlier one in the same block. For those we ask Ethereum's own software to run
 it alone from the same starting point, and check that it gives the same answer as Stellar.
 
+## A second opinion for Stellar pools
+
+Some Stellar apps were rewritten from Ethereum ones. The original can now run beside the copy, in the same transaction,
+so the copy can be checked against it on every trade. We built this for pools rewritten from Balancer's.
+
+```mermaid
+sequenceDiagram
+  participant T as Trader
+  participant P as Stellar pool
+  participant G as Guard
+  participant V as Verbatim
+  participant B as Balancer's original pool
+  T->>P: swap
+  P->>P: makes the trade and writes its books
+  P->>G: what I had, what was asked, what my books say now
+  G->>V: view, as a trial run that saves nothing
+  V->>B: the same starting point, the same trade
+  B-->>G: the amount, and both books afterwards
+  G-->>P: fine, or an error that cancels everything
+```
+
+1. **The pool describes its trade:** for both tokens the weight, the amount, and its books before and after.
+2. **The guard asks the original.** Inside Verbatim, `SecondOpinion.sol` owns a pool made by Balancer's own factory. It
+   sets that pool to the same starting point, makes the same trade there, and hands back the numbers.
+3. **The guard compares** the other amount and both books. They may differ in the last digits, because the two count in
+   different units. More than that is an error, and on Stellar an error undoes the whole transaction.
+
+The original only ever runs as a preview, so nobody can leave it in a bad state for the next person. The guard writes
+nothing, has no owner, and does not need to know a pool beforehand. A pool that lies to it only harms itself.
+
+A guarded trade uses 4% to 7% of what one Stellar transaction may do. Without the guard it is about 1%.
+
+`tools/hunt.mjs` asks the same question from outside. It makes random trades on any of our three pools and on the
+original, without sending anything, and lists where they part. That is how a team can look for such a mistake before
+anyone else does.
+
+It covers trades in both directions, and not deposits or withdrawals. A mistake that the original has too will pass.
+
 ## Who has to be trusted
 
 | | Can it move your money? | What it can do |
@@ -145,6 +184,7 @@ it alone from the same starting point, and check that it gives the same answer a
 | Us | No | Nothing more than anyone else |
 | Whoever issues a token | They may be able to freeze it or take it back | The same as everywhere on Stellar |
 | The price feed | No | Give an app a wrong price |
+| The guard | No | Refuse a trade. It holds no money, and nobody can change it |
 | The Ethereum app | Only what you allow it | The same as on Ethereum |
 | This contract's code | It holds everything, so a mistake in it could | It has had no independent audit. Test money only |
 
@@ -157,6 +197,8 @@ it alone from the same starting point, and check that it gives the same answer a
   change what they do. Our server asks no gas price, and the real cost is Stellar's fee.
 * **One contract for all apps.** On Ethereum, apps call each other all the time in one transaction. Here they can
   too, because they live in the same contract.
+* **Ask at the end of a trade, not at the start.** Then the question is what the pool really wrote down, not what it
+  meant to do. August's mistake was in the writing down.
 * **No owner key.** The cost is that a mistake can't be repaired in place. It would take a new contract, and people
   would have to move.
 
@@ -175,9 +217,11 @@ it alone from the same starting point, and check that it gives the same answer a
 | Check | Command |
 | --- | --- |
 | 628 of Ethereum's own test cases, 29 saved real transactions, and attacks on the money | `cargo test`, in `contract` |
+| Seven tests of the guard, with the real Balancer code | `cargo test`, in `guard` |
 | Our main claims, on both live networks | `npm run prove` |
+| Whether a pool and its original agree on random trades | `npm run hunt` |
 | Any Ethereum transaction from the last few minutes | `npm run replay` |
 | Whether a contract is the same on both networks | `npm run bring` |
 
-GitHub runs the first two on every push. [EVIDENCE.md](EVIDENCE.md) has the transactions on Stellar behind each
+GitHub runs the first three on every push. [EVIDENCE.md](EVIDENCE.md) has the transactions on Stellar behind each
 claim, and [replays.csv](replays.csv) has the result of every random transaction we replayed.
