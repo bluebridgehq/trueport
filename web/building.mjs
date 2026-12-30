@@ -177,6 +177,109 @@ export class Building extends Painter {
     this.gate(red, through)
     this.letter(3.3 - hit * 1.9 - through * 2.6 + Math.sin(tried * Math.PI) * 0.7, this.ease('torn', altered ? 1 : 0, 7))
   }
+  // Two of the same pool: as it was, and with the guard, which is the barrier in front. Each has a pile of XLM and one of
+  // USDC. The dark ring around a pile is what the pool's books say it has, and coins above it are missing from the books.
+  opinion() {
+    const { step, pools, trade } = this.s,
+      thin = 0.055,
+      asking = step === 'asking',
+      // The two piles start equally tall.
+      tall = (n, which) => Math.min(6.2, (n / (which ? 36.25 : 820)) * 3.7),
+      t = step === 'told' ? this.since('told', 1.5) : 0
+    pools.forEach(({ holds, books, before, back, stopped }, side) => {
+      const mid = side ? 4.7 : -4.7,
+        at = (across, near) => facing(mid + across, near),
+        [x, z] = at(0, 0),
+        moved = smooth(t * 1.6 - 0.5)
+      this.put('puck', x, -0.35, z, 3.45, 0.35, 3.45, 0.08, side ? SUN : BLUE)
+      this.put('puck', x, 0.02, z, 3.2, 0.06, 3.2, 0.03, '#f4f6ff')
+      for (const [i, colour] of [SUN, BLUE].entries()) {
+        const across = i ? 1.15 : -1.15,
+          [px, pz] = at(across, -0.7),
+          level = (n) => tall(n, i),
+          high = level(before[i] + (holds[i] - before[i]) * moved),
+          ring = this.ease(`ring${side}${i}`, 0.1 + level(t < 0.55 && !this.calm ? before[i] : books[i]), 5),
+          count = Math.max(1, Math.ceil(high / (thin * 2.16)))
+        for (let k = 0; k < count; k++) {
+          const y = 0.08 + (k + 0.5) * thin * 2.16,
+            lost = y > ring + 0.06
+          this.put(
+            'puck',
+            px,
+            y,
+            pz,
+            0.86,
+            thin,
+            0.86,
+            0.02,
+            lost ? (k % 2 ? RED : '#ff7a67') : k % 2 ? colour : blend(colour, WHITE, 0.24),
+            0,
+            lost ? 0.35 : 0,
+          )
+        }
+        const top = 0.08 + count * thin * 2.16
+        this.put('puck', px, Math.min(ring, top - 0.09), pz, 1.08, 0.07, 1.08, 0.03, INK)
+        if (!side && i === (trade?.sold ?? 0)) this.spots.missing = [px, top, pz]
+      }
+      // What is paid flies in from the front, and what is bought flies out. With the guard, a bad trade is sent back.
+      if (trade && t > 0 && t < 1) {
+        const coin = (which, k, [fx, fy, fn], [tx, ty, tn]) => {
+          if (k <= 0 || k >= 1) return
+          const e = smooth(k),
+            [cx, cz] = at(fx + (tx - fx) * e, fn + (tn - fn) * e)
+          this.put('puck', cx, fy + (ty - fy) * e + Math.sin(k * Math.PI) * 1.5, cz, 0.42, 0.07, 0.42, 0.02, which ? BLUE : SUN, 0, 0.3)
+        }
+        const pile = (which) => [which ? 1.15 : -1.15, 0.1 + tall(before[which], which), -0.7]
+        for (let k = 0; k < 7; k++) {
+          const front = [(k - 3) * 0.55, 0.3, 4.4]
+          coin(trade.sold, t * 2.2 - k * 0.07, front, back ? [front[0] * 0.8, 1.1, 2.6] : pile(trade.sold))
+          coin(back ? trade.sold : trade.bought, t * 2.2 - 1.05 - k * 0.07, back ? [front[0] * 0.8, 1.1, 2.6] : pile(trade.bought), front)
+        }
+      }
+      if (!side) return
+      const no = this.ease('no', stopped ? smooth(t * 3 - 0.8) : 0, 9),
+        lift = this.ease('raise', step === 'told' && !back ? 1 : 0, 6),
+        beat = asking && !this.calm ? 0.5 + 0.5 * Math.sin(this.now * 9) : 0
+      if (beat) this.moving = true
+      for (const s of [-1, 1]) this.stand('block', mid + s * 2.05, 0.85, 2.05, 0.15, 0.85, 0.15, 0.05, INK)
+      for (let k = 0; k < 7; k++)
+        this.stand('block', mid - 1.71 + k * 0.57, 0.95 + lift * 0.62, 2.05, 0.285, 0.14, 0.08, 0.02, k % 2 ? WHITE : blend('#7a83b5', RED, no), no * 0.3)
+      const [lx, lz] = at(2.05, 2.05)
+      this.put('pill', lx, 1.98, lz, 0.3, 0.3, 0.3, 0.3, blend(blend(GREY, SUN, Math.max(lift, beat)), RED, no), Math.max(lift, beat, no))
+      this.spots.guard = [lx, 2.2, lz]
+    })
+    this.put('block', 0, -0.72, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+  }
+  // The random trades, one block each. A block stands up when its answer is in, and the big trades are tall.
+  hunt() {
+    const { tries } = this.s,
+      side = Math.ceil(Math.sqrt(tries.length)),
+      gap = 10.6 / side,
+      half = gap * 0.42
+    this.plate()
+    tries.forEach((one, i) => {
+      const up = this.ease('try' + i, one ? 1 : 0, 6),
+        h = 0.05 + (one ? 0.25 + one.tall * 1.5 : 0) * up
+      this.put(
+        'block',
+        ((i % side) - (side - 1) / 2) * gap,
+        h,
+        (Math.floor(i / side) - (side - 1) / 2) * gap,
+        half,
+        h,
+        half,
+        0.06,
+        blend('#333a80', one ? RESULTS[one.result] : '#333a80', up),
+        0,
+        0.15 * up,
+      )
+    })
+  }
+  plate() {
+    this.put('block', 0, -0.25, 0, 5.6, 0.25, 5.6, 0.08, DUSK)
+    this.put('block', 0, -0.72, 0, 5.9, 0.24, 5.9, 0.08, SUN)
+    this.put('block', 0, -0.98, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+  }
   // The first 60 bytes of a contract, as blocks. The left wall is Ethereum's, and each one is carried over to the right.
   // `shown` and `carried` say how far along a block is, from 0 to 1.
   bytes(code, shown, carried) {
@@ -392,9 +495,7 @@ export class Building extends Painter {
     const { replays, only, picked } = this.s,
       side = Math.ceil(Math.sqrt(replays.length)) || 1,
       gap = 10.6 / side
-    this.put('block', 0, -0.25, 0, 5.6, 0.25, 5.6, 0.08, DUSK)
-    this.put('block', 0, -0.72, 0, 5.9, 0.24, 5.9, 0.08, SUN)
-    this.put('block', 0, -0.98, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+    this.plate()
     if (this.cells?.length !== side * side) {
       this.cells = Array.from({ length: side * side }, (_, i) => [i % side, Math.floor(i / side)])
       this.cells.sort(([a, b], [c, d]) => a + b - c - d || Math.abs(a - b) - Math.abs(c - d))
@@ -505,7 +606,7 @@ export class Building extends Painter {
       shift = slim ? 52 : Math.min(76, w * 0.13)
     }
     if (name === 'build') wide = 17.8
-    if (name === 'field') {
+    if (name === 'field' || name === 'hunt') {
       up = 2.8 * cos + 7.4 * sin
       down = -1 * cos - 8.3 * sin
       wide = 17
@@ -514,6 +615,11 @@ export class Building extends Painter {
       wide = 16.6
       up = 6 * cos + 1.8 * sin
       down = -0.8 * cos - 3.6 * sin
+    }
+    if (name === 'opinion') {
+      wide = 16.6
+      up = 6.4 * cos + 1.8 * sin
+      down = -1 * cos - 5 * sin
     }
     const scale = Math.min((slim ? w - 104 : w) / wide, h / (up - down))
     return { scale, x: left + w / 2 + shift, y: top + h / 2 + ((up + down) / 2) * scale, left, top, w, h, seen: r.width > 0 && top + h > -120 && top < H + 120 }
@@ -571,7 +677,8 @@ export class Building extends Painter {
       at = {}
     // The floors come together as the page opens, and part a little while a swap goes through.
     this.open = (1 - smooth(this.since('open', 1.4, 0.15))) * 1.6 + 1.4 + this.ease('open', running ? 0.7 : 0, 4)
-    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field']) at[name] = this.rooms[name] ? this.where(name) : GONE
+    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field', 'opinion', 'hunt'])
+      at[name] = this.rooms[name] ? this.where(name) : GONE
     this.at = at
     const { tower, build } = at,
       pinned = build.seen && build.top < H * 0.55 && build.top + build.h > H * 0.45
@@ -690,7 +797,7 @@ export class Building extends Painter {
       const a = at[name]
       if (a.seen) {
         a.m = angle(name)
-        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: name === 'move' || name === 'field' })
+        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: ['move', 'field', 'opinion', 'hunt'].includes(name) })
       }
     }
     extra('move', 5, () => this.move())
@@ -719,6 +826,8 @@ export class Building extends Painter {
       this.bring()
     })
     extra('field', 5, () => this.field())
+    extra('opinion', 5, () => this.opinion())
+    extra('hunt', 6, () => this.hunt())
     extra('cheat', 5, () => {
       this.shell(0)
       this.cheat()
