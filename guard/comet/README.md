@@ -1,4 +1,4 @@
-# Comet with a second opinion
+# Comet with the trade check
 
 `guard.patch` is everything a Comet pool needs to have its trades checked: one new file, and a call at the end of each
 of the two swap functions. It applies to the version of

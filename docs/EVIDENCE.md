@@ -59,7 +59,7 @@ and then its key was thrown away.
 
 The wallet holds 90 XLM. If any of the tricks worked, that would change.
 
-## A second opinion
+## Trade check
 
 In August 2026 Comet, an exchange on Stellar, [lost $717,519](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it)
 to a mistake that Balancer's original does not have. These are three pools of ours on the test network, each with

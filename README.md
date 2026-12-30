@@ -21,7 +21,7 @@ original Uniswap runs on it today, on Stellar's test network, trading Stellar's 
 | Bored Ape's contract was created, and its code is identical to Ethereum's | [5a7c77a8](https://stellar.expert/explorer/testnet/tx/5a7c77a8df23570e5277428f2926fce291da6372f25af7df194d50f16f2fc482) |
 | [A real Ethereum transaction](https://etherscan.io/tx/0x415f8ccf4a33fcf8fa8bf35f7ec41f5f8d7f61d37af8e375ba9eecfe14ef924b) of 1,862,019 gas ran again, with the same result, gas and events | [509b4d99](https://stellar.expert/explorer/testnet/tx/509b4d99ddf835f4c594fe550f71f42d6e05759f3c52d15fa557fc53426da990) |
 
-| The trick that cost a Stellar exchange $717,519 in August was tried on the same code, and [our guard](#a-second-opinion) cancelled it | [d47d77b7](https://stellar.expert/explorer/testnet/tx/d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d) |
+| The trick that cost a Stellar exchange $717,519 in August was tried on the same code, and [our guard](#trade-check) cancelled it | [d47d77b7](https://stellar.expert/explorer/testnet/tx/d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d) |
 
 [docs/EVIDENCE.md](docs/EVIDENCE.md) has the rest.
 
@@ -44,7 +44,7 @@ exchange was rebuilt from the ground up. Meanwhile MetaMask
 A team does not have to decide anything first. `npm run bring` and the address of its contract put a copy on the test
 network, so it can see how its app behaves on Stellar before paying for a rewrite.
 
-## A second opinion
+## Trade check
 
 Rewriting an app can add mistakes that the original never had. Comet is an exchange on Stellar, rewritten from
 Balancer on Ethereum. In August 2026 it [lost $717,519](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it):
@@ -65,7 +65,7 @@ we made the same 250 random trades on all three, picked without any hint about t
 | Refused by the pool itself | 2 | 2 | 131 |
 
 So the guard stopped every wrong trade, and none of the good ones. Try it on
-[the page](https://verbatim-production-39ff385c.up.railway.app/opinion), or run `npm run hunt` for trades of your own.
+[the page](https://verbatim-production-39ff385c.up.railway.app/check), or run `npm run hunt` for trades of your own.
 
 * **What a pool adds:** one file, and one call in each of its two swap functions. [guard/comet](guard/comet) has the
   whole change for Comet.
@@ -116,7 +116,7 @@ On the page you can:
    on Stellar, the two are compared, and you can use the copy.
 4. **Try to cheat it.** Take a payment that somebody really signed, change the amount or send it twice, and see what
    the contract says.
-5. **Get a second opinion.** Try the trick from August on the pool that has the guard and on the one that does not.
+5. **Trade check.** Try the trick from August on the pool that has the guard and on the one that does not.
 6. **See every result.** We took 1,000 Ethereum transactions at random. 786 came out exactly the same, 171 need an
    earlier one from their block and cannot run alone anywhere, 1 came out different, and 42 were not run. All of
    them are there.
@@ -242,7 +242,7 @@ GitHub runs all of this, and `npm run prove`, on every push.
 | Folder | What it holds |
 | --- | --- |
 | `contract` | The Stellar contract and its tests |
-| `guard` | The contract that gives a pool a second opinion, its tests, and the change that adds it to Comet |
+| `guard` | The contract that checks a pool's trades, its tests, and the change that adds it to Comet |
 | `web` | The page. It is plain HTML, CSS and JavaScript, with nothing to build |
 | `bridge` | Serves the page, and lets MetaMask and other Ethereum tools talk to the contract. It never holds a user's key |
 | `tools` | The commands: replay, bring, swap, hunt, prove, renew, keeping the pool's price, and deployment |

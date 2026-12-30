@@ -138,7 +138,7 @@ contract cannot check that the node told the truth.
 Some transactions only work after an earlier one in the same block. For those we ask Ethereum's own software to run
 it alone from the same starting point, and check that it gives the same answer as Stellar.
 
-## A second opinion for Stellar pools
+## Trade check for Stellar pools
 
 Some Stellar apps were rewritten from Ethereum ones. The original can now run beside the copy, in the same transaction,
 so the copy can be checked against it on every trade. We built this for pools rewritten from Balancer's.
