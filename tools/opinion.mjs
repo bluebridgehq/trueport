@@ -87,3 +87,6 @@ export function difference(pool, there, { sold, bought }) {
 
 export const poolFee = (pool) => askContract(pool, 'get_swap_fee')
 export const poolTokens = (pool) => askContract(pool, 'get_tokens')
+/// What a pool says it has of each token.
+export const poolBooks = async (pool, tokens) =>
+  Object.fromEntries(await Promise.all(tokens.map(async (t) => [t, await askContract(pool, 'get_balance', who(t))])))

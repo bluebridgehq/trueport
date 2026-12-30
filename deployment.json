@@ -47,7 +47,9 @@
       "fixed": "c72e4c3677cd641509ac63a60d37b4c61b6cb37da50a4c98bea678edcd2d8c0b",
       "fixed opened": "0d5f7f93d6ef1385ef0de1d2a671297e10043b0fdab8e960851d22c8909d42b4",
       "fair trade": "715d57ec23d8089e579e4771642e9d203008c84b12155cfea9145b7ff0bced2d",
-      "attack stopped": "d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d"
+      "attack stopped": "d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d",
+      "same trade without the guard": "742e50243414b4a14f20f0fdac157dd50e5a6ce8e861b059d8fbb8a5dd8ee143",
+      "attack without the guard": "b95aabf5883ca16c26f3820afdad9990790ac3194bc12be74813b0ccaf07cb82"
     },
     "factory": "0x711d92e4c2a63547944f85072fd7e21584933a27",
     "original": "0x26349ff025ebb9fb2c44d8fec45cc1c709fd7f2e",

@@ -6,8 +6,8 @@
 //   npm run hunt guarded 40 7       the trades that seed 7 gives, on the one with the guard
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { attempt, difference, original, poolFee, poolTokens } from './opinion.mjs'
-import { askContract, live, who } from './stellar.mjs'
+import { attempt, difference, original, poolBooks, poolFee, poolTokens } from './opinion.mjs'
+import { live } from './stellar.mjs'
 
 const AT_ONCE = 6
 
@@ -34,15 +34,18 @@ export async function judge(pool, fee, trade) {
   return { trade, ours, there, apart, went: apart.same ? 'agree' : 'differ' }
 }
 
-export async function hunt(pool, { trades, seed, each = () => {} }) {
+/// The trades a seed gives on a pool, from one of them on.
+export async function drawn(pool, seed, count, from = 0) {
   const [fee, tokens] = await Promise.all([poolFee(pool), poolTokens(pool)])
-  const balances = await Promise.all(tokens.map((t) => askContract(pool, 'get_balance', who(t))))
-  const held = Object.fromEntries(tokens.map((t, i) => [t, balances[i]]))
-  const roll = dice(seed)
-  const all = Array.from({ length: trades }, () => randomTrade(roll, tokens, held))
+  const [held, roll] = [await poolBooks(pool, tokens), dice(seed)]
+  return { fee, trades: Array.from({ length: from + count }, () => randomTrade(roll, tokens, held)).slice(from) }
+}
+
+export async function hunt(pool, { trades: count, seed, each = () => {} }) {
+  const { fee, trades } = await drawn(pool, seed, count)
   const results = []
-  for (let i = 0; i < all.length; i += AT_ONCE) {
-    const some = await Promise.all(all.slice(i, i + AT_ONCE).map((t) => judge(pool, fee, t)))
+  for (let i = 0; i < trades.length; i += AT_ONCE) {
+    const some = await Promise.all(trades.slice(i, i + AT_ONCE).map((t) => judge(pool, fee, t)))
     for (const r of some) each(r, results.push(r))
   }
   return results
@@ -51,7 +54,7 @@ export async function hunt(pool, { trades, seed, each = () => {} }) {
 const amount = (n) => (Number(n) / 1e7).toLocaleString('en', { maximumFractionDigits: 7 })
 const NAMES = { [live.xlm]: 'XLM', [live.usdc?.stellar]: 'USDC' }
 export const words = ({ sold, bought, exactOut, amount: n }) =>
-  exactOut ? `get ${amount(n)} ${NAMES[bought]} for ${NAMES[sold]}` : `sell ${amount(n)} ${NAMES[sold]} for ${NAMES[bought]}`
+  exactOut ? `buy ${amount(n)} ${NAMES[bought]} with ${NAMES[sold]}` : `sell ${amount(n)} ${NAMES[sold]} for ${NAMES[bought]}`
 
 async function command([name = 'plain', trades = '40', seed = String(Date.now() % 100000)]) {
   const pool = live.guard[name]
