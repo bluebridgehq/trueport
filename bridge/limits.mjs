@@ -4,12 +4,12 @@ const BACK = 20
 const VISITORS = 10_000
 // What takes real work, or costs our accounts test XLM. Anything else counts as one.
 const COST = {
-  verbatim_replay: 100,
-  verbatim_testMoney: 60,
-  verbatim_original: 40,
-  verbatim_checkCopy: 40,
-  verbatim_hunt: 40,
-  verbatim_tradeCheck: 25,
+  trueport_replay: 100,
+  trueport_testMoney: 60,
+  trueport_original: 40,
+  trueport_checkCopy: 40,
+  trueport_hunt: 40,
+  trueport_tradeCheck: 25,
   eth_sendRawTransaction: 30,
   eth_getLogs: 20,
 }

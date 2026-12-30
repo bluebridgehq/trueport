@@ -13,7 +13,7 @@ import { hunt, words } from './hunt.mjs'
 const { uniswap, usdc, xlmPriceFeed, guard } = live
 const file = (path) => new URL(`../${path}`, import.meta.url)
 const SOURCES = [
-  ['Verbatim', live.contract, file('contract/target/wasm32v1-none/release/verbatim.wasm'), 'cd contract && stellar contract build'],
+  ['Trueport', live.contract, file('contract/target/wasm32v1-none/release/verbatim.wasm'), 'cd contract && stellar contract build'],
   ['the guard', guard.contract, file('guard/target/wasm32v1-none/release/guard.wasm'), 'cd guard && stellar contract build'],
   ['the pool with the guard', guard.guarded, file('guard/target/comet/guarded.wasm'), 'guard/comet/build.sh'],
 ]
@@ -171,7 +171,7 @@ const CLAIMS = [
   ['The contracts on Stellar are the code in this repository', sameSource],
 ]
 
-console.log(`Verbatim is contract ${live.contract} on Stellar's test network`)
+console.log(`Trueport is contract ${live.contract} on Stellar's test network`)
 await payer()
 const started = Date.now()
 // All the checks run at once, and are shown in order.

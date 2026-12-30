@@ -38,15 +38,15 @@ async function links() {
 async function bring() {
   // The wrapped ether contract, because it is small.
   const there = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
-  const found = await provider.send('verbatim_original', [there])
+  const found = await provider.send('trueport_original', [there])
   const wallet = Wallet.createRandom(provider)
   const sent = await wallet.sendTransaction({ data: found.creation, gasLimit: 5_000_000, gasPrice: 0, type: 0 })
   const { contractAddress } = await sent.wait()
-  const copy = await provider.send('verbatim_checkCopy', [there, contractAddress])
+  const copy = await provider.send('trueport_checkCopy', [there, contractAddress])
   assert(copy.same && copy.different === 0)
   assert(copy.says.some((s) => s.value === 'Wrapped Ether'))
-  assert.equal((await provider.send('verbatim_checkCopy', [there, live.uniswap.factory])).same, false)
-  await assert.rejects(provider.send('verbatim_original', [live.challenge.wallet]))
+  assert.equal((await provider.send('trueport_checkCopy', [there, live.uniswap.factory])).same, false)
+  await assert.rejects(provider.send('trueport_original', [live.challenge.wallet]))
   step(`a contract from Ethereum was put on Stellar: all ${copy.size.toLocaleString('en')} bytes are the same, and it calls itself Wrapped Ether`)
 }
 
@@ -65,14 +65,14 @@ async function cheat() {
     ['a payment meant for Ethereum', forEthereum, 2],
     ['nonsense', '0x1234', 1],
   ]
-  for (const [name, raw, code] of tricks) assert.deepEqual(await provider.send('verbatim_attempt', [raw]), { accepted: false, code }, name)
+  for (const [name, raw, code] of tricks) assert.deepEqual(await provider.send('trueport_attempt', [raw]), { accepted: false, code }, name)
   assert.equal(Transaction.from(payment).from, wallet)
   assert.equal(await provider.getBalance(wallet), before)
   step(`refused, each for the right reason: ${tricks.map(([name]) => name).join(', ')}`)
 }
 
 async function tradeCheck() {
-  const ask = (sell, get, amount) => provider.send('verbatim_tradeCheck', [{ sell, get, amount }])
+  const ask = (sell, get, amount) => provider.send('trueport_tradeCheck', [{ sell, get, amount }])
   const [fair, back, trick, other, huge] = await Promise.all([
     ask('XLM', 'USDC', 50),
     ask('USDC', 'XLM', 5),
@@ -96,12 +96,12 @@ async function tradeCheck() {
   await assert.rejects(ask('XLM', 'USDC', -1))
   step('the August trick is stopped by the guard and goes through without it, and fair trades go through on both')
   // Seed 1 is known to have trades of every kind among its first twelve.
-  const some = async (pool) => (await Promise.all([0, 6].map((from) => provider.send('verbatim_hunt', [pool, '1', from])))).flat().map((r) => r.went)
+  const some = async (pool) => (await Promise.all([0, 6].map((from) => provider.send('trueport_hunt', [pool, '1', from])))).flat().map((r) => r.went)
   const [plain, fixed, guarded] = await Promise.all(['plain', 'fixed', 'guarded'].map(some))
   assert(plain.includes('differ') && plain.includes('agree'))
   assert(!fixed.includes('differ') && !guarded.includes('differ') && guarded.includes('objected'))
   plain.forEach((went, i) => assert.equal(guarded[i], went === 'differ' ? 'objected' : went))
-  await assert.rejects(provider.send('verbatim_hunt', ['router', '1', 0]))
+  await assert.rejects(provider.send('trueport_hunt', ['router', '1', 0]))
   step('random trades find the mistake in August’s code, and nothing in the fixed code or behind the guard')
 }
 

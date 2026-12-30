@@ -51,7 +51,7 @@ async function find(address, button) {
   go('finding', { code: null })
   tell('Looking it up.', 'Reading the contract from Ethereum, and trying it on Stellar.')
   try {
-    const c = await chain.rpc('verbatim_original', [address])
+    const c = await chain.rpc('trueport_original', [address])
     if (mine !== turn) return null
     contract = c
     const code = c.starts
@@ -77,7 +77,7 @@ async function find(address, button) {
 
 /// Compares what is on Stellar with Ethereum, and shows it.
 async function show(here, stellar) {
-  const r = await chain.rpc('verbatim_checkCopy', [contract.address, here])
+  const r = await chain.rpc('trueport_checkCopy', [contract.address, here])
   copy = here
   building?.begin('created')
   go('created')

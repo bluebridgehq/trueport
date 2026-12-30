@@ -1,10 +1,10 @@
-# Verbatim
+# Trueport
 
-[![checks](https://github.com/bluebridgehq/verbatim/actions/workflows/checks.yml/badge.svg)](https://github.com/bluebridgehq/verbatim/actions/workflows/checks.yml)
+[![checks](https://github.com/bluebridgehq/trueport/actions/workflows/checks.yml/badge.svg)](https://github.com/bluebridgehq/trueport/actions/workflows/checks.yml)
 
 Runs Ethereum apps on Stellar without changing them.
 
-Verbatim is one Stellar contract that executes Ethereum's contract code exactly as Ethereum does. There are two ways to use it:
+Trueport is one Stellar contract that executes Ethereum's contract code exactly as Ethereum does. There are two ways to use it:
 
 * **Bring your Ethereum app to Stellar as it is.** The original Uniswap runs there today, on Stellar's test network, trading
   Stellar's own XLM and test USDC.
@@ -13,7 +13,7 @@ Verbatim is one Stellar contract that executes Ethereum's contract code exactly 
 
 To see it for yourself:
 
-* **Use it:** [verbatim-production-39ff385c.up.railway.app](https://verbatim-production-39ff385c.up.railway.app). Nothing to
+* **Use it:** [trueport.up.railway.app](https://trueport.up.railway.app). Nothing to
   install, and no wallet needed.
 * **The contract on Stellar:** [`CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA`](https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA)
 * **Check it yourself:** `npm install && npm run prove` tests [our main claims](#check-our-claims) on both live networks, in
@@ -55,7 +55,7 @@ Rewriting an app can add mistakes that the original never had. Comet is an excha
 Balancer on Ethereum. In August 2026 it [lost $717,519](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it):
 someone traded a token for itself, and Comet's code wrote the pool's balance down wrong. Balancer's code gets that right.
 
-Balancer's original runs on Stellar now, inside Verbatim, so a pool can ask it. `guard` is a small Stellar contract that
+Balancer's original runs on Stellar now, inside Trueport, so a pool can ask it. `guard` is a small Stellar contract that
 a pool calls at the end of a trade. It has the original make the same trade from the same starting point. If the
 amounts or the books come out different, the whole trade is cancelled.
 
@@ -70,7 +70,7 @@ we made the same 250 random trades on all three, picked without any hint about t
 | Refused by the pool itself | 2 | 2 | 131 |
 
 So the guard stopped every wrong trade, and none of the good ones. Try it on
-[the page](https://verbatim-production-39ff385c.up.railway.app/check), or run `npm run hunt` for trades of your own.
+[the page](https://trueport.up.railway.app/check), or run `npm run hunt` for trades of your own.
 
 * **What a pool adds:** one file, and one call in each of its two swap functions. [guard/comet](guard/comet) has the
   whole change for Comet.
@@ -103,7 +103,7 @@ The rest of what does not work yet is under [Limits](#limits).
 
 ## Try it
 
-The [live page](https://verbatim-production-39ff385c.up.railway.app) is the quickest way. To run it yourself you need Node
+The [live page](https://trueport.up.railway.app) is the quickest way. To run it yourself you need Node
 22.12 or newer. Everything uses Stellar's free test network, and a test account is made for you.
 
 ```sh
@@ -138,7 +138,7 @@ npm run hunt          # makes random trades on Comet's August code and on Balanc
 
 While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would, and
 `node bridge/test/pages.mjs` checks every page. Give either one the address of the live page to check that instead.
-Foundry works through it too: add `--rpc-url https://verbatim-production-39ff385c.up.railway.app/rpc --legacy --gas-price 0`.
+Foundry works through it too: add `--rpc-url https://trueport.up.railway.app/rpc --legacy --gas-price 0`.
 
 ## What is real and what is not
 
@@ -146,7 +146,7 @@ Real, and you can check each one:
 
 * **The contract** is live on Stellar's test network. Building this repository gives the same bytes.
 * **Uniswap** is the original compiled code from Ethereum, not a copy written for Stellar.
-* **XLM and USDC** are Stellar's own test network tokens. Verbatim holds them, and anyone can take theirs back
+* **XLM and USDC** are Stellar's own test network tokens. Trueport holds them, and anyone can take theirs back
   out to an ordinary Stellar account.
 * **Signatures** are checked by the contract itself. Our server cannot change a transaction or sign one.
 * **Replayed transactions** come from Ethereum's main network, and run inside the Stellar contract.

@@ -36,7 +36,7 @@ const soon = () => Math.floor(Date.now() / 1000) + 1200
 
 async function funded() {
   const wallet = Wallet.createRandom(provider)
-  await provider.send('verbatim_testMoney', [wallet.address])
+  await provider.send('trueport_testMoney', [wallet.address])
   assert.equal(await provider.getBalance(wallet.address), parseEther('50'))
   return wallet
 }

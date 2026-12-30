@@ -76,7 +76,7 @@ async function hunt(button) {
   write($('found-more'), 'Each one goes to the pool and to the original.')
   try {
     for (let from = 0; from < TRADES; from += AT_ONCE) {
-      const some = await chain.rpc('verbatim_hunt', [pool, seed, from])
+      const some = await chain.rpc('trueport_hunt', [pool, seed, from])
       if (mine !== round) return
       results.push(...some)
       change({ tries: Array.from({ length: TRADES }, (_, i) => results[i] && { result: WENT[results[i].went][0], tall: tall(results[i].size) }) })

@@ -6,7 +6,7 @@ const { wallet, shop, payment, forEthereum, paid } = chain.live.challenge
 const state = { step: 'idle', altered: false } // idle, asking, refused or accepted
 const change = openRooms(state)
 const you = '0x' + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, '0')).join('')
-const NETWORKS = { 1: 'Ethereum', [chain.live.chainId]: 'Verbatim, on Stellar' }
+const NETWORKS = { 1: 'Ethereum', [chain.live.chainId]: 'Trueport, on Stellar' }
 const ethers = import('./ethers.mjs')
 
 /// The same payment with one of its fields changed, and the old signature left on it.
@@ -111,7 +111,7 @@ async function send(raw, button) {
   write($('end'), 'Asking the contract.')
   write($('end-more'), 'Your version is on its way to Stellar.')
   try {
-    const [r] = await Promise.all([chain.rpc('verbatim_attempt', [raw]), calm.matches ? null : chain.sleep(900)])
+    const [r] = await Promise.all([chain.rpc('trueport_attempt', [raw]), calm.matches ? null : chain.sleep(900)])
     const left = await balance()
     if (mine !== turn) return
     building?.begin('tried')

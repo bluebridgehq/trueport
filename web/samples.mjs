@@ -4,7 +4,7 @@ export const SAMPLES = {
   method: 'wallet_addEthereumChain',
   params: [{
     chainId: '0x778f87',
-    chainName: 'Verbatim on Stellar testnet',
+    chainName: 'Trueport on Stellar testnet',
     nativeCurrency: { name: 'XLM', symbol: 'XLM', decimals: 18 },
     rpcUrls: ['{address}']
   }]

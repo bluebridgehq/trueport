@@ -1,8 +1,11 @@
 # For coding agents
 
-Verbatim is a Stellar contract that runs compiled Ethereum contracts unchanged. [README.md](README.md) says what
+Trueport is a Stellar contract that runs compiled Ethereum contracts unchanged. [README.md](README.md) says what
 is real, what is not and what the limits are. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says which file does what
 and why it is built this way.
+
+Trueport was first called Verbatim. The contract's package and the guard's source still use that name, because it is part of
+the build: changing it there would no longer match what is on Stellar.
 
 ## Run it
 
@@ -18,7 +21,7 @@ npm start         # the page, on http://localhost:8790
 The contract is live on Stellar's test network as `CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA`, and
 [docs/EVIDENCE.md](docs/EVIDENCE.md) lists its transactions. `deployment.json` has every address the tools use.
 
-The same page is live at https://verbatim-production-39ff385c.up.railway.app. To put it on a host yourself, set `HOST=0.0.0.0`
+The same page is live at https://trueport.up.railway.app. To put it on a host yourself, set `HOST=0.0.0.0`
 and, if the host does not choose one, `PORT`. Each visitor is limited by `bridge/limits.mjs`.
 
 `npm run prove` ends with a non zero exit code if any claim is false. Its last check needs the contracts built, and

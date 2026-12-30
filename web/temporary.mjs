@@ -1,7 +1,7 @@
 // A small stand in for MetaMask, for test money only. It signs real Ethereum transactions with a key made in this tab.
 import { Wallet } from './ethers.mjs'
 
-const KEPT = 'verbatim temporary wallet'
+const KEPT = 'trueport temporary wallet'
 
 function keptOrNew() {
   try {
@@ -21,6 +21,7 @@ export function makeWallet(rpc, chainId) {
     eth_chainId: () => chainId,
     eth_accounts: () => [wallet.address],
     wallet_requestPermissions: () => null,
+    eth_call: (params) => rpc('eth_call', params),
     async eth_sendTransaction([t]) {
       const [nonce, gasLimit] = await Promise.all([rpc('eth_getTransactionCount', [wallet.address, 'pending']), rpc('eth_estimateGas', [t])])
       const fees = { maxFeePerGas: 0, maxPriorityFeePerGas: 0 }

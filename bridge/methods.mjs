@@ -1,4 +1,4 @@
-// Answers the calls Ethereum tools make, by asking the Verbatim contract on Stellar.
+// Answers the calls Ethereum tools make, by asking the Trueport contract on Stellar.
 //
 // It holds no user keys. A signed transaction goes to the contract untouched, and the contract itself
 // checks who signed it.
@@ -244,7 +244,7 @@ const METHODS = {
   eth_chainId: () => quantity(live.chainId),
   net_version: () => String(live.chainId),
   net_listening: () => true,
-  web3_clientVersion: () => 'verbatim/stellar-testnet',
+  web3_clientVersion: () => 'trueport/stellar-testnet',
   eth_syncing: () => false,
   eth_accounts: () => [],
   eth_gasPrice: () => '0x0',
@@ -288,22 +288,22 @@ const METHODS = {
     }
   },
   /// Where a wallet's transaction ended up on Stellar.
-  verbatim_transaction: ([h]) => {
+  trueport_transaction: ([h]) => {
     const t = known.get(h)
     return t ? { waiting: t.waiting, failed: t.failed, ok: t.ok, signer: t.signer, stellar: t.stellar, created: t.created } : null
   },
-  verbatim_testMoney: testMoney,
+  trueport_testMoney: testMoney,
   /// Replays an Ethereum transaction on Stellar. The answer says how far it is, so ask again until it is done.
-  verbatim_replay: startReplay,
-  verbatim_replayState: replayState,
-  verbatim_recentTransaction: another,
+  trueport_replay: startReplay,
+  trueport_replayState: replayState,
+  trueport_recentTransaction: another,
   /// Finds a contract on Ethereum and the bytes that create it here. Sending those is up to the person's wallet.
-  verbatim_original: ([address]) => original(String(address)),
-  verbatim_checkCopy: checkCopy,
-  verbatim_attempt: attempt,
+  trueport_original: ([address]) => original(String(address)),
+  trueport_checkCopy: checkCopy,
+  trueport_attempt: attempt,
   /// Tries one trade on a pool with the guard and on one without it, or a few random ones on either. Nothing is saved.
-  verbatim_tradeCheck: tradeCheck,
-  verbatim_hunt: huntSome,
+  trueport_tradeCheck: tradeCheck,
+  trueport_hunt: huntSome,
 }
 
 export async function answer(q, visitor) {

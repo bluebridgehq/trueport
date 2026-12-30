@@ -1,4 +1,5 @@
 [package]
+# The first name of Trueport. The name is part of the build, so changing it here would no longer match the contract on Stellar.
 name = "verbatim"
 version = "0.1.0"
 edition = "2021"

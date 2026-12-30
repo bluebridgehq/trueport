@@ -307,11 +307,11 @@ function fail(why) {
 /// Runs one transaction on Stellar and gives back what happened, or nothing once the person has asked for something else.
 let turn = 0
 async function run(hash, mine) {
-  let job = await chain.rpc('verbatim_replay', [hash])
+  let job = await chain.rpc('trueport_replay', [hash])
   while (mine === turn && job && job.step !== 'done') {
     write($('end-more'), working(job))
     await chain.sleep(900)
-    job = await chain.rpc('verbatim_replayState', [hash])
+    job = await chain.rpc('trueport_replayState', [hash])
   }
   if (mine !== turn) return null
   if (!job?.result) return { why: job?.problem.why }
@@ -332,7 +332,7 @@ async function compare(wanted, button) {
   try {
     let done
     for (let tries = 0; tries < 4; tries++) {
-      done = await run(wanted || (await chain.rpc('verbatim_recentTransaction')), mine)
+      done = await run(wanted || (await chain.rpc('trueport_recentTransaction')), mine)
       if (!done) return
       if (wanted || !SKIPPED[done.why]) break
       write($('end-more'), SKIPPED[done.why])

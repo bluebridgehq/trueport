@@ -1,4 +1,4 @@
-// Talks to the Verbatim contract on Stellar's test network.
+// Talks to the Trueport contract on Stellar's test network.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'

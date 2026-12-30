@@ -1,5 +1,5 @@
 {
-  "name": "verbatim",
+  "name": "trueport",
   "description": "Runs Ethereum apps on Stellar without changing them",
   "private": true,
   "type": "module",

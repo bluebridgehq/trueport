@@ -1,7 +1,7 @@
-# How Verbatim is built
+# How Trueport is built
 
 An Ethereum contract is a list of small instructions, such as "add these two numbers" or "write this down".
-Verbatim is one Stellar contract that reads those instructions and does what each one says, in the way Ethereum
+Trueport is one Stellar contract that reads those instructions and does what each one says, in the way Ethereum
 does it. That is why the original Uniswap runs here without being changed.
 
 ## The parts
@@ -12,7 +12,7 @@ flowchart TD
   account["A Stellar account"]
   bridge["Our server: passes messages on and pays the Stellar fee"]
   subgraph stellar["Stellar's test network"]
-    subgraph verbatim["The Verbatim contract"]
+    subgraph trueport["The Trueport contract"]
       check["Checks who signed"]
       machine["Runs the Ethereum code"]
       state["Balances, code and storage"]
@@ -148,7 +148,7 @@ sequenceDiagram
   participant T as Trader
   participant P as Stellar pool
   participant G as Guard
-  participant V as Verbatim
+  participant V as Trueport
   participant B as Balancer's original pool
   T->>P: swap
   P->>P: makes the trade and writes its books
@@ -160,7 +160,7 @@ sequenceDiagram
 ```
 
 1. **The pool describes its trade:** for both tokens the weight, the amount, and its books before and after.
-2. **The guard asks the original.** Inside Verbatim, `SecondOpinion.sol` owns a pool made by Balancer's own factory. It
+2. **The guard asks the original.** Inside Trueport, `SecondOpinion.sol` owns a pool made by Balancer's own factory. It
    sets that pool to the same starting point, makes the same trade there, and hands back the numbers.
 3. **The guard compares** the other amount and both books. They may differ in the last digits, because the two count in
    different units. More than that is an error, and on Stellar an error undoes the whole transaction.

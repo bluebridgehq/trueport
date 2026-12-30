@@ -67,8 +67,8 @@ to a mistake that Balancer's original does not have. These are three pools of ou
 
 | Contract | On Stellar | What it runs |
 | --- | --- | --- |
-| Balancer's factory | `0x711d92e4c2a63547944f85072fd7e21584933a27`, in Verbatim | The 24,407 bytes at `0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd` on Ethereum, identical. It created the original pool |
-| The helper that asks the original pool | `0x26349ff025ebb9fb2c44d8fec45cc1c709fd7f2e`, in Verbatim | `guard/SecondOpinion.sol` |
+| Balancer's factory | `0x711d92e4c2a63547944f85072fd7e21584933a27`, in Trueport | The 24,407 bytes at `0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd` on Ethereum, identical. It created the original pool |
+| The helper that asks the original pool | `0x26349ff025ebb9fb2c44d8fec45cc1c709fd7f2e`, in Trueport | `guard/SecondOpinion.sol` |
 | The guard | `CAHT5WOBFJTOHUQPXWOTWG233ZDBKFHWMMBJCCBB5LPL2G55GJT2VQHG` | `guard/src` |
 | Comet in August | `CCPQC6UDZJISHN2MF2JR567YS6PKGOZBHLPTMXKSRICV2ZWRXTZ7O7BB` | The code from Stellar's main network, SHA-256 `8abc28913035c07411ed5d134e6bfeab4723d97ddd4d1a22a0605d35c94d1a36` |
 | Comet in August, with the guard | `CCY5V3KVOLD7V5MD5KNPY736JQ2ZKOLCIOTIEXNY7TPSD3OYIHFK3K6H` | Built by `guard/comet/build.sh` |

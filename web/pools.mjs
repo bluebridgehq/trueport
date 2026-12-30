@@ -42,7 +42,7 @@ export function openPools(change, lay = () => {}) {
     write($('asked'), 'Asking both pools.')
     write($('asked-more'), `Sell ${amount(n)} ${sell} for ${get}.`)
     try {
-      const [r] = await Promise.all([chain.rpc('verbatim_tradeCheck', [{ sell, get, amount: n }]), calm.matches ? null : chain.sleep(700)])
+      const [r] = await Promise.all([chain.rpc('trueport_tradeCheck', [{ sell, get, amount: n }]), calm.matches ? null : chain.sleep(700)])
       if (mine !== turn) return
       building?.begin('told')
       const seen = (p) => ({ holds: pair(p.holds), books: pair(p.books), before: pair(p.before ?? p.holds), back: !p.ok, stopped: p.stopped })
