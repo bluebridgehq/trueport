@@ -39,9 +39,37 @@ jobs:
           path: contract/target/wasm32v1-none/release/verbatim.wasm
           if-no-files-found: error
 
+  guard:
+    name: Build and test the guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: guard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: stellar/stellar-cli@v30.0.1
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: guard
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: stellar contract build
+      # Fetches Comet's code, adds the guard to it and builds it, to compare with the pool on Stellar.
+      - run: comet/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guard
+          path: |
+            guard/target/wasm32v1-none/release/guard.wasm
+            guard/target/comet/*.wasm
+          if-no-files-found: error
+
   claims:
     name: Prove the claims on the test network
-    needs: contract
+    needs: [contract, guard]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -54,6 +82,10 @@ jobs:
         with:
           name: contract
           path: contract/target/wasm32v1-none/release
+      - uses: actions/download-artifact@v8
+        with:
+          name: guard
+          path: guard/target
       - run: npm ci
       - run: node tools/test/price.mjs
       - run: node tools/test/behind.mjs
