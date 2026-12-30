@@ -1,0 +1,29 @@
+[package]
+name = "guard"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "30.0.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+verbatim = { path = "../contract" }
+
+[profile.release]
+opt-level = "s"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+panic = "abort"
+codegen-units = 1
+lto = true
+
+[profile.dev]
+opt-level = 1
+debug = 0
+overflow-checks = true
