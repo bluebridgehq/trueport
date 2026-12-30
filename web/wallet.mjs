@@ -71,7 +71,7 @@ const reaches = () =>
       (r) => r?.length > 2,
       () => false,
     ),
-    sleep(6000).then(() => false),
+    sleep(12_000).then(() => false),
   ])
 
 async function onNetwork() {
@@ -83,7 +83,12 @@ async function onNetwork() {
       return provider.request({ method: 'wallet_addEthereumChain', params: [NETWORK] })
     }
   }
-  if (!(await reaches())) await provider.request({ method: 'wallet_addEthereumChain', params: [NETWORK] })
+  if (await reaches()) return
+  await rpc('eth_chainId')
+  // MetaMask keeps the first address it saved for a network, so only the person can clear it.
+  throw new Error(
+    'MetaMask saved this network from an older link that no longer works. In MetaMask, switch to Ethereum, open the list of networks and delete the one with "on Stellar" in its name. Then try again here.',
+  )
 }
 
 /// Connects MetaMask. `changed` hears about it when the person picks another account there.
