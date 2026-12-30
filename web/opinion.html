@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- head -->
+    <title>A second opinion: Verbatim</title>
+    <meta
+      name="description"
+      content="A Stellar exchange that asks the Ethereum original before it finishes a trade. Try the trick that cost $717,519 in August 2026."
+    />
+    <script type="module" src="opinion.mjs"></script>
+  </head>
+  <body>
+    <!-- header -->
+    <main class="own">
+      <section class="wide try show">
+        <div class="say">
+          <h1>Ask the original first.</h1>
+          <p class="lead">
+            In August 2026, Comet, an exchange on Stellar, lost
+            <a href="https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it">$717,519</a>. Its contract was rewritten
+            from one on Ethereum, and the copy had a mistake the original never had. Now the original runs on Stellar too, so a pool can ask it first.
+          </p>
+          <div class="picks" data-wrap role="group" aria-label="Pick a trade">
+            <button type="button" aria-pressed="false" data-trade="XLM,XLM,250">The August trick</button>
+            <button type="button" aria-pressed="false" data-trade="XLM,USDC,50">Sell 50 XLM</button>
+            <button type="button" aria-pressed="false" data-trade="USDC,XLM,5">Sell 5 USDC</button>
+          </div>
+          <div class="end">
+            <div aria-live="polite">
+              <strong id="end">Two pools, with the same money in them.</strong
+              ><span id="end-more">Each ring is what a pool's books say it has. Pick a trade, and both pools will try it.</span>
+            </div>
+            <span class="links" id="real" hidden
+              ><a id="landed" target="_blank" rel="noopener">See the trick work on Stellar</a
+              ><a id="stopped" target="_blank" rel="noopener">See it cancelled</a></span
+            >
+          </div>
+          <table class="slip compare">
+            <caption class="hide">
+              What each pool did
+            </caption>
+            <thead>
+              <tr>
+                <td></td>
+                <th scope="col">As it was in August</th>
+                <th scope="col">With the guard</th>
+              </tr>
+            </thead>
+            <tbody id="slip"></tbody>
+          </table>
+          <details>
+            <summary>Try your own trade</summary>
+            <form class="use mine" id="mine">
+              <label for="amount">Sell</label>
+              <div class="line">
+                <input id="amount" type="text" inputmode="decimal" autocomplete="off" value="100" /><select id="sell" aria-label="What you sell">
+                  <option>XLM</option>
+                  <option>USDC</option>
+                </select>
+              </div>
+              <label for="get">For</label>
+              <select id="get">
+                <option>USDC</option>
+                <option>XLM</option>
+              </select>
+              <button class="plain" type="submit">Try it on both</button>
+            </form>
+          </details>
+        </div>
+        <div class="room" data-room="opinion">
+          <span class="tag" data-side="below" data-at="-3.32,-0.7,3.32"><span>As it was in August</span></span
+          ><span class="tag" data-side="below" data-at="3.32,-0.7,-3.32"><span>With the guard</span></span
+          ><span class="tag" data-at="missing" id="lost" hidden><span id="lost-says"></span></span
+          ><span class="tag" data-at="guard" id="no" hidden><span>Cancelled</span></span>
+        </div>
+      </section>
+
+      <section class="wide try show">
+        <div class="say">
+          <h2>It needs no hints.</h2>
+          <p class="lead">
+            Nobody has to know what the mistake is. We make up 36 trades at random, and only ask whether the pool and the original end up in the same place.
+          </p>
+          <div class="picks" data-wrap role="group" aria-label="Pick a pool">
+            <button type="button" aria-pressed="false" data-pool="plain">Comet in August</button>
+            <button type="button" aria-pressed="false" data-pool="fixed">Comet after its fix</button>
+            <button type="button" aria-pressed="false" data-pool="guarded">August, with the guard</button>
+          </div>
+          <div class="end">
+            <div aria-live="polite">
+              <strong id="found">Pick a pool to test.</strong><span id="found-more">Every block will be one trade, and the tall ones are big trades.</span>
+            </div>
+          </div>
+          <ul class="keys" id="keys"></ul>
+        </div>
+        <div class="room" data-room="hunt"></div>
+      </section>
+
+      <section class="wide build">
+        <div class="say">
+          <h2>What a pool has to add.</h2>
+          <p>
+            One question at the end of a trade. The pool says what it had, what it was asked to do and what its books say now. If the original disagrees, the
+            whole trade is undone, as if it never happened.
+          </p>
+          <p>The pool asks for itself, so there is no way to trade around it.</p>
+          <a class="plain" style="align-self: flex-start" href="https://github.com/bluebridgehq/verbatim/tree/main/guard">See the guard's code</a>
+        </div>
+        <pre tabindex="0" aria-label="The code a pool adds"><code>// At the end of both swap functions.
+GuardClient::new(e, &amp;guard).check(&amp;Trade {
+    sold: side(sold),
+    bought: side(bought),
+    exact_out,
+    fee: read_swap_fee(e),
+});
+
+// The guard makes the same trade on Balancer's own
+// contract, byte for byte as it is on Ethereum.
+// If the numbers differ, the swap is cancelled.</code></pre>
+      </section>
+
+      <section class="wide questions">
+        <h2>Good to know.</h2>
+        <div>
+          <details open>
+            <summary>What went wrong in August?</summary>
+            <p>
+              Comet let people trade a token for itself. The copy wrote the pool's balance down twice, and the second time wiped out the first. Do it a few
+              times and the books say the pool has almost no XLM left, so it sells its other money for next to nothing. Balancer, the original, writes both down
+              correctly. Comet's authors have since fixed their code.
+            </p>
+          </details>
+          <details>
+            <summary>Is this Comet's real code?</summary>
+            <p>
+              Yes. The first pool is the code Comet had in August, byte for byte, on Stellar's test network. The second is the same code with one file added.
+              What you try here is a trial run, so nothing is saved and nobody can break the pools for the next person.
+            </p>
+          </details>
+          <details>
+            <summary>What does it cost?</summary>
+            <p>
+              A trade that asks first uses about 5% of the work one Stellar transaction may do. Without the guard it is under 1%. The trade we sent cost less
+              than 0.005 XLM.
+            </p>
+          </details>
+          <details>
+            <summary>What does it not cover?</summary>
+            <p>
+              Only trades, not people adding or taking out money. It also can't help where the original has the same mistake, and it only works for contracts
+              that were rewritten from one on Ethereum. A pool's own team has to add it.
+            </p>
+          </details>
+          <details>
+            <summary>Who can turn it off?</summary>
+            <p>Nobody. The guard has no owner and stores nothing that can be changed, and a pool can only be given its guard once.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>

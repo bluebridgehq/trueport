@@ -955,6 +955,45 @@ details p {
   align-self: flex-start;
   margin-top: 8px;
 }
+.slip.compare :is(th, td) {
+  width: auto;
+  padding: 9px 14px;
+}
+.slip .off {
+  background: #ffe0da;
+  font-weight: 600;
+}
+details .use {
+  padding-bottom: 22px;
+}
+.line {
+  display: flex !important;
+  gap: 8px;
+}
+.line select {
+  width: 7em;
+  flex: none;
+}
+.keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  min-height: 27px;
+}
+.keys li:before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 9px;
+  border-radius: 4px;
+  background: var(--dot);
+  box-shadow: 0 0 0 1.5px #1b1f4e;
+  vertical-align: -1px;
+}
 @media (max-width: 1080px) {
   .bar nav a {
     padding: 0 10px;
@@ -985,14 +1024,7 @@ details p {
     left: -10px;
   }
 }
-@media (max-width: 820px) {
-  body {
-    font-size: 17px;
-  }
-  .wide {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
+@media (max-width: 1000px) {
   .bar .menu {
     display: block;
     margin-left: auto;
@@ -1029,6 +1061,15 @@ details p {
   .bar nav a[aria-current] {
     box-shadow: inset 3px 0 #ff5b45;
     border-radius: 0;
+  }
+}
+@media (max-width: 820px) {
+  body {
+    font-size: 17px;
+  }
+  .wide {
+    padding-left: 20px;
+    padding-right: 20px;
   }
   :is(.hero, .why, .who, .try, .proof, .more, .more li, .build, .questions, .foot .wide) {
     grid-template-columns: minmax(0, 1fr);
@@ -1132,6 +1173,23 @@ details p {
   .city .room {
     height: 74vw;
     margin: 0;
+  }
+  /* The room comes right under the buttons that change it. */
+  .show .say {
+    display: contents;
+  }
+  .show .room {
+    order: 1;
+  }
+  .own .show [data-room='opinion'] {
+    height: 74vw;
+  }
+  .show .picks ~ * {
+    order: 2;
+  }
+  .slip.compare :is(th, td) {
+    padding: 9px 10px;
+    font-size: 16px;
   }
   .more {
     gap: 24px;
