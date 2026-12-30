@@ -505,6 +505,10 @@ button {
 .proof .room {
   height: 600px;
 }
+.show > .say > .plain {
+  align-self: flex-start;
+  justify-self: start;
+}
 .shop {
   background: #fff;
   border-radius: 20px;
@@ -1184,7 +1188,7 @@ details .use {
   .show .room {
     order: 1;
   }
-  .own .show [data-room='pools'] {
+  :is(.show, .own .show) [data-room='pools'] {
     height: 74vw;
   }
   .show .picks ~ * {

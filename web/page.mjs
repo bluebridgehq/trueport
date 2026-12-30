@@ -1,5 +1,6 @@
 // Runs the page: what the person does, what the contract answers, and what the building shows.
 import { $, ON_ETHEREUM, ON_STELLAR, all, building, calm, openRooms, press, rooms, write } from './common.mjs'
+import { WAITING, openPools } from './pools.mjs'
 import { SAMPLES } from './samples.mjs'
 import * as chain from './wallet.mjs'
 
@@ -14,10 +15,12 @@ const state = {
   amount: 10, // what is being paid, in the coin it is paid in
   ready: false, // there is money on the table
   trade: null,
+  asked: WAITING, // the two pools of the trade check
   replay: 'idle', // idle, running, answered or problem
   run: 0,
 }
 const change = openRooms(state)
+openPools(change)
 
 // A real swap, told again from the top of the tower.
 const STORY = [
@@ -322,7 +325,7 @@ const SKIPPED = {
 }
 async function compare(wanted, button) {
   const mine = ++turn
-  all('.picks button').forEach((b) => press(b, b === button))
+  all('#compare .picks button').forEach((b) => press(b, b === button))
   if (wanted && !/^0x[0-9a-f]{64}$/i.test(wanted)) return fail('wrong')
   change({ replay: 'running' })
   verdict('Running it on Stellar.', wanted ? 'Getting ready.' : 'Finding one on Ethereum.')
@@ -352,7 +355,7 @@ async function compare(wanted, button) {
     if (mine === turn) fail()
   }
 }
-for (const button of all('.picks button')) button.onclick = () => compare(button.dataset.hash, button)
+for (const button of all('#compare .picks button')) button.onclick = () => compare(button.dataset.hash, button)
 $('ask').onsubmit = (e) => {
   e.preventDefault()
   // a whole Etherscan link works too

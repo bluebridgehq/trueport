@@ -183,10 +183,41 @@
         </div>
       </section>
 
+      <section class="wide try show" id="trade-check">
+        <div class="say">
+          <h2>Already rewrote an exchange? Check it.</h2>
+          <p class="lead">
+            Writing an app again for Stellar can add mistakes. Comet, an exchange, lost
+            <a href="https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it">$717,519</a> to one in August. With Trade
+            check, an exchange asks the Ethereum original before a trade finishes, and cancels it if the answers differ.
+          </p>
+          <div class="picks" data-wrap role="group" aria-label="Pick a trade">
+            <button type="button" aria-pressed="false" data-trade="XLM,XLM,250">Try the August trick</button>
+            <button type="button" aria-pressed="false" data-trade="XLM,USDC,50">Try a fair trade</button>
+          </div>
+          <div class="end">
+            <div aria-live="polite">
+              <strong id="asked">Two pools with Comet's August code.</strong><span id="asked-more">Only the one on the right asks the original first.</span>
+            </div>
+            <span class="links" id="real" hidden
+              ><a id="landed" target="_blank" rel="noopener">See the trick work on Stellar</a
+              ><a id="stopped" target="_blank" rel="noopener">See it cancelled</a></span
+            >
+          </div>
+          <a class="plain" href="/check">See the full check</a>
+        </div>
+        <div class="room" data-room="pools">
+          <span class="tag" data-side="below" data-at="-3.32,-0.7,3.32"><span>As it was in August</span></span
+          ><span class="tag" data-side="below" data-at="3.32,-0.7,-3.32"><span>With the guard</span></span
+          ><span class="tag" data-at="missing" id="lost" hidden><span id="lost-says"></span></span
+          ><span class="tag" data-at="guard" id="no" hidden><span>Cancelled</span></span>
+        </div>
+      </section>
+
       <section class="wide try" id="swap">
         <div class="say">
-          <h2>Now try one yourself.</h2>
-          <p class="lead">This is the same money room, and this time it's live. The XLM is free test money, so you can't lose anything.</p>
+          <h2>Try a swap yourself.</h2>
+          <p class="lead">This one is live, and it goes through the original Uniswap. The XLM is free test money, so you can't lose anything.</p>
           <div class="shop">
             <div class="switch" role="group" aria-label="Which way to swap">
               <button type="button" id="there" aria-pressed="true">XLM to USDC</button><button type="button" id="back" aria-pressed="false">USDC to XLM</button>
@@ -294,14 +325,6 @@
             <a class="plain" href="/cheat">Start cheating</a>
           </li>
           <li>
-            <h3>Trade check</h3>
-            <p>
-              Apps rewritten for Stellar can pick up new mistakes. One of them cost $717,519 in August. Try the same trick on a pool that asks the Ethereum
-              original first.
-            </p>
-            <a class="plain" href="/check">Try the trick</a>
-          </li>
-          <li>
             <h3>See every result</h3>
             <p>
               We ran 628 of Ethereum's official tests, and every one gave the right answer. Then we took 1,000 real transactions at random. All of the results
@@ -398,6 +421,13 @@
             <p>
               Uniswap V2 is running now. Real transactions from Uniswap v4, USDC, USDT and smart wallets have been run again with the same answer. To see if
               yours works, <a href="/bring">bring it here</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Does Trade check work for every app?</summary>
+            <p>
+              Not yet. Today it checks trades on exchanges built like Balancer, and not deposits or withdrawals. Other kinds of app, such as lending, could be
+              checked in the same way, but each kind needs its own checker and we have only built this one.
             </p>
           </details>
           <details>

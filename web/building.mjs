@@ -180,7 +180,7 @@ export class Building extends Painter {
   // Two of the same pool: as it was, and with the guard, which is the barrier in front. Each has a pile of XLM and one of
   // USDC. The dark ring around a pile is what the pool's books say it has, and coins above it are missing from the books.
   pools() {
-    const { step, pools, trade } = this.s,
+    const { step, pools, trade } = this.s.asked,
       thin = 0.055,
       asking = step === 'asking',
       // The two piles start equally tall.
