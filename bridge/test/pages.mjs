@@ -9,7 +9,7 @@ const provider = new JsonRpcProvider(home, live.chainId, { staticNetwork: true, 
 const step = (what) => console.log('ok  ' + what)
 
 async function links() {
-  const pages = ['/', '/bring', '/cheat', '/proof']
+  const pages = ['/', '/bring', '/cheat', '/opinion', '/proof']
   const inside = new Map()
   const read = async (path) => {
     if (!inside.has(path)) {
@@ -71,5 +71,39 @@ async function cheat() {
   step(`refused, each for the right reason: ${tricks.map(([name]) => name).join(', ')}`)
 }
 
-await Promise.all([links(), bring(), cheat()])
+async function opinion() {
+  const ask = (sell, get, amount) => provider.send('verbatim_secondOpinion', [{ sell, get, amount }])
+  const [fair, back, trick, other, huge] = await Promise.all([
+    ask('XLM', 'USDC', 50),
+    ask('USDC', 'XLM', 5),
+    ask('XLM', 'XLM', 250),
+    ask('USDC', 'USDC', 5),
+    ask('XLM', 'USDC', 100_000),
+  ])
+  for (const r of [fair, back]) {
+    assert(r.original.same && r.plain.ok && r.guarded.ok)
+    assert.deepEqual(r.guarded.books, r.guarded.holds)
+  }
+  for (const [r, token, n] of [
+    [trick, 'XLM', 250],
+    [other, 'USDC', 5],
+  ]) {
+    assert(r.plain.ok && !r.original.same && r.guarded.stopped)
+    assert.equal(Math.round((r.plain.holds[token] - r.plain.books[token]) * 1e6) / 1e6, n)
+  }
+  assert(!huge.plain.ok && !huge.guarded.ok && !huge.guarded.stopped)
+  await assert.rejects(ask('XLM', 'BTC', 1))
+  await assert.rejects(ask('XLM', 'USDC', -1))
+  step('the August trick is stopped by the guard and goes through without it, and fair trades go through on both')
+  // Seed 1 is known to have trades of every kind among its first twelve.
+  const some = async (pool) => (await Promise.all([0, 6].map((from) => provider.send('verbatim_hunt', [pool, '1', from])))).flat().map((r) => r.went)
+  const [plain, fixed, guarded] = await Promise.all(['plain', 'fixed', 'guarded'].map(some))
+  assert(plain.includes('differ') && plain.includes('agree'))
+  assert(!fixed.includes('differ') && !guarded.includes('differ') && guarded.includes('objected'))
+  plain.forEach((went, i) => assert.equal(guarded[i], went === 'differ' ? 'objected' : went))
+  await assert.rejects(provider.send('verbatim_hunt', ['router', '1', 0]))
+  step('random trades find the mistake in August’s code, and nothing in the fixed code or behind the guard')
+}
+
+await Promise.all([links(), bring(), cheat(), opinion()])
 provider.destroy()
