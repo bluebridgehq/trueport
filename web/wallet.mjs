@@ -3,7 +3,7 @@ export const RPC = location.origin + '/rpc'
 export const CHAIN = '0x778f87'
 const NETWORK = {
   chainId: CHAIN,
-  chainName: 'Verbatim on Stellar (test)',
+  chainName: 'Trueport on Stellar (test)',
   rpcUrls: [RPC],
   nativeCurrency: { name: 'XLM', symbol: 'XLM', decimals: 18 },
 }
@@ -64,14 +64,26 @@ async function choose() {
   return (await provider.request({ method: 'eth_accounts' }))[0]
 }
 
+/// Whether the wallet can reach the contract. One that saved this network from an older link cannot.
+const reaches = () =>
+  Promise.race([
+    provider.request({ method: 'eth_call', params: [{ to: live.uniswap.pair, data: CALLS.getReserves }, 'latest'] }).then(
+      (r) => r?.length > 2,
+      () => false,
+    ),
+    sleep(6000).then(() => false),
+  ])
+
 async function onNetwork() {
-  if ((await provider.request({ method: 'eth_chainId' })) === CHAIN) return
-  try {
-    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN }] })
-  } catch (e) {
-    if (e.code === 4001) throw e
-    await provider.request({ method: 'wallet_addEthereumChain', params: [NETWORK] })
+  if ((await provider.request({ method: 'eth_chainId' })) !== CHAIN) {
+    try {
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN }] })
+    } catch (e) {
+      if (e.code === 4001) throw e
+      return provider.request({ method: 'wallet_addEthereumChain', params: [NETWORK] })
+    }
   }
+  if (!(await reaches())) await provider.request({ method: 'wallet_addEthereumChain', params: [NETWORK] })
 }
 
 /// Connects MetaMask. `changed` hears about it when the person picks another account there.
@@ -113,7 +125,7 @@ export async function balances() {
   return { xlm: Number(BigInt(xlm)) / 1e18, usdc: Number(usdc) / 1e7 }
 }
 
-export const getTestMoney = () => rpc('verbatim_testMoney', [me])
+export const getTestMoney = () => rpc('trueport_testMoney', [me])
 
 /// Makes sure the wallet is on our network, with the account it has open now.
 async function ready() {
@@ -134,7 +146,7 @@ async function sign(make, tell, refused) {
   })
   tell('Signed. Stellar is checking it, which takes a few seconds.')
   for (let i = 0; i < 90; i++) {
-    const t = await rpc('verbatim_transaction', [hash])
+    const t = await rpc('trueport_transaction', [hash])
     if (t && !t.waiting) {
       if (t.failed) throw new Error(t.failed)
       if (!t.ok) throw new Error(refused)
