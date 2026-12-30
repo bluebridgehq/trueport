@@ -8,7 +8,9 @@ of the two swap functions. It applies to the version of
 guard/comet/build.sh
 ```
 
-fetches that version, applies the patch and builds the pool into `guard/target/comet`.
+fetches Comet's code and builds two pools into `guard/target/comet`: `guarded.wasm`, that version with the patch, and
+`fixed.wasm`, the version its authors fixed. Both come out byte for byte the same as the pools we put on Stellar's test
+network, and `npm run prove` checks the first one.
 
 Comet belongs to its authors and is under the GNU Affero General Public License v3.0. The patch changes their code, so it
 is under the same licence. The rest of this repository is not.
