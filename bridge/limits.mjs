@@ -9,7 +9,7 @@ const COST = {
   verbatim_original: 40,
   verbatim_checkCopy: 40,
   verbatim_hunt: 40,
-  verbatim_secondOpinion: 25,
+  verbatim_tradeCheck: 25,
   eth_sendRawTransaction: 30,
   eth_getLogs: 20,
 }

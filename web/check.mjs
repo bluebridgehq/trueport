@@ -69,7 +69,7 @@ async function trade({ sell, get, amount: n }, button) {
   write($('end'), 'Asking both pools.')
   write($('end-more'), `Sell ${amount(n)} ${sell} for ${get}.`)
   try {
-    const [r] = await Promise.all([chain.rpc('verbatim_secondOpinion', [{ sell, get, amount: n }]), calm.matches ? null : chain.sleep(700)])
+    const [r] = await Promise.all([chain.rpc('verbatim_tradeCheck', [{ sell, get, amount: n }]), calm.matches ? null : chain.sleep(700)])
     if (mine !== turn) return
     building?.begin('told')
     const seen = (p) => ({ holds: pair(p.holds), books: pair(p.books), before: pair(p.before ?? p.holds), back: !p.ok, stopped: p.stopped })

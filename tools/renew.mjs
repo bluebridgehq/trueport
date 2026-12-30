@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { keccak256 } from 'ethers'
 import { Address, xdr } from '@stellar/stellar-sdk'
 import { app, soon } from './app.mjs'
-import { attempt } from './opinion.mjs'
+import { attempt } from './check.mjs'
 import { saved } from './replayer.mjs'
 import { bytes, extend, list, live, maybe, refill, server, symbol, touches, who, word } from './stellar.mjs'
 

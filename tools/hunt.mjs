@@ -6,7 +6,7 @@
 //   npm run hunt guarded 40 7       the trades that seed 7 gives, on the one with the guard
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { attempt, difference, original, poolBooks, poolFee, poolTokens } from './opinion.mjs'
+import { attempt, difference, original, poolBooks, poolFee, poolTokens } from './check.mjs'
 import { live } from './stellar.mjs'
 
 const AT_ONCE = 6

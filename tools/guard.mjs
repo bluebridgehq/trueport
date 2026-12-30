@@ -1,4 +1,4 @@
-// Puts the second opinion on Stellar's test network, with three pools to try it on: Comet's real code as it was when it
+// Puts the trade check on Stellar's test network, with three pools to try it on: Comet's real code as it was when it
 // was robbed in August 2026, the same version with the guard added, and the version its authors fixed. Needs guard/comet/build.sh first.
 //
 //   node tools/guard.mjs
@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { Address, Asset, Contract, Keypair, Operation, hash, rpc } from '@stellar/stellar-sdk'
 import { USDC, act, sameCode } from './app.mjs'
-import { AUGUST, FACTORY } from './opinion.mjs'
+import { AUGUST, FACTORY } from './check.mjs'
 import { original } from './bring.mjs'
 import { bytes, classic, explorer, hex, list, live, number, payer, record, send, server, submit, who } from './stellar.mjs'
 

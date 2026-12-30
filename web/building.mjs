@@ -179,7 +179,7 @@ export class Building extends Painter {
   }
   // Two of the same pool: as it was, and with the guard, which is the barrier in front. Each has a pile of XLM and one of
   // USDC. The dark ring around a pile is what the pool's books say it has, and coins above it are missing from the books.
-  opinion() {
+  pools() {
     const { step, pools, trade } = this.s,
       thin = 0.055,
       asking = step === 'asking',
@@ -616,7 +616,7 @@ export class Building extends Painter {
       up = 6 * cos + 1.8 * sin
       down = -0.8 * cos - 3.6 * sin
     }
-    if (name === 'opinion') {
+    if (name === 'pools') {
       wide = 16.6
       up = 6.4 * cos + 1.8 * sin
       down = -1 * cos - 5 * sin
@@ -677,7 +677,7 @@ export class Building extends Painter {
       at = {}
     // The floors come together as the page opens, and part a little while a swap goes through.
     this.open = (1 - smooth(this.since('open', 1.4, 0.15))) * 1.6 + 1.4 + this.ease('open', running ? 0.7 : 0, 4)
-    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field', 'opinion', 'hunt'])
+    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field', 'pools', 'hunt'])
       at[name] = this.rooms[name] ? this.where(name) : GONE
     this.at = at
     const { tower, build } = at,
@@ -797,7 +797,7 @@ export class Building extends Painter {
       const a = at[name]
       if (a.seen) {
         a.m = angle(name)
-        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: ['move', 'field', 'opinion', 'hunt'].includes(name) })
+        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: ['move', 'field', 'pools', 'hunt'].includes(name) })
       }
     }
     extra('move', 5, () => this.move())
@@ -826,7 +826,7 @@ export class Building extends Painter {
       this.bring()
     })
     extra('field', 5, () => this.field())
-    extra('opinion', 5, () => this.opinion())
+    extra('pools', 5, () => this.pools())
     extra('hunt', 6, () => this.hunt())
     extra('cheat', 5, () => {
       this.shell(0)

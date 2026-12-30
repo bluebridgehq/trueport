@@ -7,7 +7,7 @@ import { Networks, Operation } from '@stellar/stellar-sdk'
 import { USDC, XLM_PRICE, app, read, sameCode, soon } from './app.mjs'
 import { ask, askContract, bytes, classic, courier, explorer, hex, live, number, payer, send, server, who } from './stellar.mjs'
 import { recent, replay, saved } from './replayer.mjs'
-import { AUGUST, FACTORY, attempt } from './opinion.mjs'
+import { AUGUST, FACTORY, attempt } from './check.mjs'
 import { hunt, words } from './hunt.mjs'
 
 const { uniswap, usdc, xlmPriceFeed, guard } = live
@@ -128,7 +128,7 @@ async function samePrice(ok) {
 
 const codeOf = async (contract) => digest(await server.getContractWasmByContractId(contract))
 
-async function secondOpinion(ok) {
+async function tradeCheck(ok) {
   const size = await sameCode('factory', guard, FACTORY)
   ok(`Balancer's factory, which holds the original pool: all ${count(size)} bytes are the same on both networks`)
   expect((await codeOf(guard.plain)) === AUGUST, "the pool without the guard is not Comet's code")
@@ -167,7 +167,7 @@ const CLAIMS = [
   ['Real Ethereum transactions give the same result on Stellar', sameResults],
   ['An Ethereum key can use it, and nobody can change what it signed', ethereumWallet],
   ["Ethereum apps can read Stellar's prices", samePrice],
-  ['A pool can ask its Ethereum original before it finishes a trade', secondOpinion],
+  ['A pool can ask its Ethereum original before it finishes a trade', tradeCheck],
   ['The contracts on Stellar are the code in this repository', sameSource],
 ]
 

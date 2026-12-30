@@ -1181,7 +1181,7 @@ details .use {
   .show .room {
     order: 1;
   }
-  .own .show [data-room='opinion'] {
+  .own .show [data-room='pools'] {
     height: 74vw;
   }
   .show .picks ~ * {

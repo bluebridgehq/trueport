@@ -1,5 +1,5 @@
 // Lets the page try a trade on the pool with the guard and on the one without it. All of it is a trial, so nothing moves.
-import { attempt, difference, original, poolBooks, poolFee } from '../tools/opinion.mjs'
+import { attempt, difference, original, poolBooks, poolFee } from '../tools/check.mjs'
 import { drawn, judge, words } from '../tools/hunt.mjs'
 import { live } from '../tools/stellar.mjs'
 
@@ -21,7 +21,7 @@ async function tried(pool, trade) {
   return { raw: r, ok: true, got: whole(r.got), holds: named(holds), books: named(books), before: named(had) }
 }
 
-export async function secondOpinion([{ sell, get, amount } = {}]) {
+export async function tradeCheck([{ sell, get, amount } = {}]) {
   const [sold, bought, n] = [TOKENS[sell], TOKENS[get], Number(amount)]
   if (!sold || !bought || !(n >= 1e-7 && n <= 1e6)) throw new Error('a trade needs two tokens, XLM or USDC, and an amount')
   const trade = { sold, bought, amount: BigInt(Math.round(n * 1e7)) }

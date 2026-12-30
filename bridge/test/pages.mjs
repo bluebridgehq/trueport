@@ -9,7 +9,7 @@ const provider = new JsonRpcProvider(home, live.chainId, { staticNetwork: true, 
 const step = (what) => console.log('ok  ' + what)
 
 async function links() {
-  const pages = ['/', '/bring', '/cheat', '/opinion', '/proof']
+  const pages = ['/', '/bring', '/cheat', '/check', '/proof']
   const inside = new Map()
   const read = async (path) => {
     if (!inside.has(path)) {
@@ -71,8 +71,8 @@ async function cheat() {
   step(`refused, each for the right reason: ${tricks.map(([name]) => name).join(', ')}`)
 }
 
-async function opinion() {
-  const ask = (sell, get, amount) => provider.send('verbatim_secondOpinion', [{ sell, get, amount }])
+async function tradeCheck() {
+  const ask = (sell, get, amount) => provider.send('verbatim_tradeCheck', [{ sell, get, amount }])
   const [fair, back, trick, other, huge] = await Promise.all([
     ask('XLM', 'USDC', 50),
     ask('USDC', 'XLM', 5),
@@ -105,5 +105,5 @@ async function opinion() {
   step('random trades find the mistake in August’s code, and nothing in the fixed code or behind the guard')
 }
 
-await Promise.all([links(), bring(), cheat(), opinion()])
+await Promise.all([links(), bring(), cheat(), tradeCheck()])
 provider.destroy()

@@ -9,7 +9,7 @@ import { ask, bytes, courier, hex, live, maybe, number, payer, reached, refill, 
 import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
 import { allowed } from './limits.mjs'
-import { huntSome, secondOpinion } from './opinion.mjs'
+import { huntSome, tradeCheck } from './check.mjs'
 import { another, replayState, startReplay } from './replays.mjs'
 
 const HISTORY = new URL('./.history.jsonl', import.meta.url)
@@ -302,7 +302,7 @@ const METHODS = {
   verbatim_checkCopy: checkCopy,
   verbatim_attempt: attempt,
   /// Tries one trade on a pool with the guard and on one without it, or a few random ones on either. Nothing is saved.
-  verbatim_secondOpinion: secondOpinion,
+  verbatim_tradeCheck: tradeCheck,
   verbatim_hunt: huntSome,
 }
 
