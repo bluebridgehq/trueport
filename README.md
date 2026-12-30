@@ -4,8 +4,14 @@
 
 Runs Ethereum apps on Stellar without changing them.
 
-Verbatim is one Stellar contract that executes Ethereum's contract code exactly as Ethereum does. The
-original Uniswap runs on it today, on Stellar's test network, trading Stellar's own XLM and test USDC.
+Verbatim is one Stellar contract that executes Ethereum's contract code exactly as Ethereum does. There are two ways to use it:
+
+* **Bring your Ethereum app to Stellar as it is.** The original Uniswap runs there today, on Stellar's test network, trading
+  Stellar's own XLM and test USDC.
+* **Check an exchange you already rewrote.** With [Trade check](#trade-check), the exchange asks the Ethereum original before it
+  finishes a trade. It stops the mistake that cost one on Stellar $717,519 in August. It works for exchanges built like Balancer today.
+
+To see it for yourself:
 
 * **Use it:** [verbatim-production-39ff385c.up.railway.app](https://verbatim-production-39ff385c.up.railway.app). Nothing to
   install, and no wallet needed.
@@ -20,7 +26,6 @@ original Uniswap runs on it today, on Stellar's test network, trading Stellar's 
 | USDC from a trade went out to an ordinary Stellar account | [964d5cf5](https://stellar.expert/explorer/testnet/tx/964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e) |
 | Bored Ape's contract was created, and its code is identical to Ethereum's | [5a7c77a8](https://stellar.expert/explorer/testnet/tx/5a7c77a8df23570e5277428f2926fce291da6372f25af7df194d50f16f2fc482) |
 | [A real Ethereum transaction](https://etherscan.io/tx/0x415f8ccf4a33fcf8fa8bf35f7ec41f5f8d7f61d37af8e375ba9eecfe14ef924b) of 1,862,019 gas ran again, with the same result, gas and events | [509b4d99](https://stellar.expert/explorer/testnet/tx/509b4d99ddf835f4c594fe550f71f42d6e05759f3c52d15fa557fc53426da990) |
-
 | The trick that cost a Stellar exchange $717,519 in August was tried on the same code, and [our guard](#trade-check) cancelled it | [d47d77b7](https://stellar.expert/explorer/testnet/tx/d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d) |
 
 [docs/EVIDENCE.md](docs/EVIDENCE.md) has the rest.
@@ -39,7 +44,7 @@ exchange was rebuilt from the ground up. Meanwhile MetaMask
 | A developer with a working Ethereum app | Deploys the compiled contract they already have, with the tools they already use |
 | Someone with MetaMask | Uses an app on Stellar and signs as usual, with no new wallet |
 | Someone with a Stellar account | Uses an Ethereum app with their own XLM and USDC, and can take them back out |
-| A Stellar team that already rewrote an Ethereum app | Has every trade checked against the original before it finishes |
+| A Stellar team that already rewrote an Ethereum exchange | Has every trade checked against the original before it finishes |
 
 A team does not have to decide anything first. `npm run bring` and the address of its contract put a copy on the test
 network, so it can see how its app behaves on Stellar before paying for a rewrite.
