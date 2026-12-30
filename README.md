@@ -21,6 +21,8 @@ original Uniswap runs on it today, on Stellar's test network, trading Stellar's 
 | Bored Ape's contract was created, and its code is identical to Ethereum's | [5a7c77a8](https://stellar.expert/explorer/testnet/tx/5a7c77a8df23570e5277428f2926fce291da6372f25af7df194d50f16f2fc482) |
 | [A real Ethereum transaction](https://etherscan.io/tx/0x415f8ccf4a33fcf8fa8bf35f7ec41f5f8d7f61d37af8e375ba9eecfe14ef924b) of 1,862,019 gas ran again, with the same result, gas and events | [509b4d99](https://stellar.expert/explorer/testnet/tx/509b4d99ddf835f4c594fe550f71f42d6e05759f3c52d15fa557fc53426da990) |
 
+| The trick that cost a Stellar exchange $717,519 in August was tried on the same code, and [our guard](#a-second-opinion) cancelled it | [d47d77b7](https://stellar.expert/explorer/testnet/tx/d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d) |
+
 [docs/EVIDENCE.md](docs/EVIDENCE.md) has the rest.
 
 ## Why
@@ -37,9 +39,41 @@ exchange was rebuilt from the ground up. Meanwhile MetaMask
 | A developer with a working Ethereum app | Deploys the compiled contract they already have, with the tools they already use |
 | Someone with MetaMask | Uses an app on Stellar and signs as usual, with no new wallet |
 | Someone with a Stellar account | Uses an Ethereum app with their own XLM and USDC, and can take them back out |
+| A Stellar team that already rewrote an Ethereum app | Has every trade checked against the original before it finishes |
 
 A team does not have to decide anything first. `npm run bring` and the address of its contract put a copy on the test
 network, so it can see how its app behaves on Stellar before paying for a rewrite.
+
+## A second opinion
+
+Rewriting an app can add mistakes that the original never had. Comet is an exchange on Stellar, rewritten from
+Balancer on Ethereum. In August 2026 it [lost $717,519](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it):
+someone traded a token for itself, and Comet's code wrote the pool's balance down wrong. Balancer's code gets that right.
+
+Balancer's original runs on Stellar now, inside Verbatim, so a pool can ask it. `guard` is a small Stellar contract that
+a pool calls at the end of a trade. It has the original make the same trade from the same starting point. If the
+amounts or the books come out different, the whole trade is cancelled.
+
+We put Comet's August code on the test network twice, once with the guard, and once more as its authors fixed it. Then
+we made the same 250 random trades on all three, picked without any hint about the mistake:
+
+| | August 2026 | August 2026, with the guard | After the fix |
+| --- | --- | --- | --- |
+| Same as the original | 119 | 119 | 119 |
+| Left the books wrong | 129 | 0 | 0 |
+| Cancelled by the guard | | 129 | 0 |
+| Refused by the pool itself | 2 | 2 | 131 |
+
+So the guard stopped every wrong trade, and none of the good ones. Try it on
+[the page](https://verbatim-production-39ff385c.up.railway.app/opinion), or run `npm run hunt` for trades of your own.
+
+* **What a pool adds:** one file, and one call in each of its two swap functions. [guard/comet](guard/comet) has the
+  whole change for Comet.
+* **What it costs:** a guarded trade uses 4% to 7% of what one Stellar transaction may do, instead of about 1%.
+* **Who can switch it off:** nobody. The guard has no owner, and a pool can only be given its guard once.
+* **What it does not cover:** people adding or taking out money, mistakes that the original has too, and pools whose
+  team has not added it. It knows Balancer's pools so far. Another kind of app needs its own few lines, like
+  `guard/SecondOpinion.sol`.
 
 ## Will my app fit?
 
@@ -82,7 +116,8 @@ On the page you can:
    on Stellar, the two are compared, and you can use the copy.
 4. **Try to cheat it.** Take a payment that somebody really signed, change the amount or send it twice, and see what
    the contract says.
-5. **See every result.** We took 1,000 Ethereum transactions at random. 786 came out exactly the same, 171 need an
+5. **Get a second opinion.** Try the trick from August on the pool that has the guard and on the one that does not.
+6. **See every result.** We took 1,000 Ethereum transactions at random. 786 came out exactly the same, 171 need an
    earlier one from their block and cannot run alone anywhere, 1 came out different, and 42 were not run. All of
    them are there.
 
@@ -93,6 +128,7 @@ npm run replay        # runs a real, recent Ethereum transaction again on Stella
 npm run replay all    # does it for the 29 saved in contract/tests/mainnet, which never expire
 npm run swap          # trades 10 test XLM for test USDC through the original Uniswap code
 npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract from Ethereum on Stellar, here Bored Ape
+npm run hunt          # makes random trades on Comet's August code and on Balancer's original, and finds the mistake
 ```
 
 While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would, and
@@ -110,6 +146,8 @@ Real, and you can check each one:
 * **Signatures** are checked by the contract itself. Our server cannot change a transaction or sign one.
 * **Replayed transactions** come from Ethereum's main network, and run inside the Stellar contract.
 * **The XLM price** comes from Reflector, a price feed on Stellar.
+* **Comet's August code** is byte for byte what ran on Stellar's main network. The pools that use it here are ours, on
+  the test network.
 
 Not real, or helped along by us:
 
@@ -119,6 +157,7 @@ Not real, or helped along by us:
   on a test network, so an account of ours does. When the pool is 1% or more away from Stellar's price feed, it
   trades the difference through the same Uniswap router as everyone else.
 * **The temporary wallet** keeps its key in your browser tab. It is only for trying the page.
+* **Comet does not use the guard.** We added it to a copy of their code to show that it works.
 * **A replay's starting point.** The balances and storage a transaction began with are read from a public Ethereum
   node. The contract runs the code on them, but cannot check that the node told the truth. A replay moves no money.
 
@@ -167,8 +206,10 @@ results. It fails if one of these is not true:
 3. A brand new Ethereum key can sign a swap, a copy with a changed amount is refused, the same swap is refused
    the second time, and the USDC it buys can leave to an ordinary Stellar account.
 4. An Ethereum app reads the same price that Stellar's own price feed gives.
-5. The contract on Stellar is the code in this repository, byte for byte. This one needs the contract built
-   first, as below, and says so if it is not.
+5. Balancer's factory, which holds the original pool, is the same on both networks. Of 24 new random trades, the guard
+   lets no wrong one through, and it cancels the trick from August.
+6. The contracts on Stellar are the code in this repository, byte for byte. This one needs them built first, as below,
+   and says so if they are not.
 
 [docs/EVIDENCE.md](docs/EVIDENCE.md) lists the transactions on Stellar behind each claim.
 
@@ -184,17 +225,27 @@ stellar contract build
 cargo test
 ```
 
-The tests include 628 of the Ethereum project's own cases and 29 real Ethereum transactions. GitHub runs all of
-this, and `npm run prove`, on every push.
+The tests include 628 of the Ethereum project's own cases and 29 real Ethereum transactions. The guard has its own, which
+run it against the real Balancer code:
+
+```sh
+cd guard
+stellar contract build
+cargo test
+comet/build.sh        # builds Comet's pool with the guard in it
+```
+
+GitHub runs all of this, and `npm run prove`, on every push.
 
 ## What is in here
 
 | Folder | What it holds |
 | --- | --- |
 | `contract` | The Stellar contract and its tests |
+| `guard` | The contract that gives a pool a second opinion, its tests, and the change that adds it to Comet |
 | `web` | The page. It is plain HTML, CSS and JavaScript, with nothing to build |
 | `bridge` | Serves the page, and lets MetaMask and other Ethereum tools talk to the contract. It never holds a user's key |
-| `tools` | The commands: replay, bring, swap, prove, renew, keeping the pool's price, and deployment |
+| `tools` | The commands: replay, bring, swap, hunt, prove, renew, keeping the pool's price, and deployment |
 | `docs` | How it is built, the evidence, and the result of every random replay |
 
 The bridge remembers only the transactions sent through it, and the live one forgets them when it restarts. They stay

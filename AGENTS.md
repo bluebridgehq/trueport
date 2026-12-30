@@ -21,8 +21,8 @@ The contract is live on Stellar's test network as `CB5ARLJBORDXQJV3HFMDXQTJAW7GR
 The same page is live at https://verbatim-production-39ff385c.up.railway.app. To put it on a host yourself, set `HOST=0.0.0.0`
 and, if the host does not choose one, `PORT`. Each visitor is limited by `bridge/limits.mjs`.
 
-`npm run prove` ends with a non zero exit code if any claim is false. Its last check needs the contract built, and
-is skipped with a note if it is not.
+`npm run prove` ends with a non zero exit code if any claim is false. Its last check needs the contracts built, and
+skips the ones that are not, with a note.
 
 ## Test the contract
 
@@ -34,9 +34,22 @@ stellar contract build
 cargo test
 ```
 
+`guard` is a second, small contract that lets a Stellar pool ask the Ethereum original before it finishes a trade. Its
+tests need `contract` beside it, and nothing built:
+
+```sh
+cd guard
+cargo test
+stellar contract build
+comet/build.sh    # fetches Comet's code, adds the guard and builds it
+```
+
+`npm run hunt plain 40` makes 40 random trades on a pool and on its original, and reports where they differ.
+
 ## Before changing anything
 
-* The live contract must match this source byte for byte. A change in `contract/src` that changes the build needs a
-  new deployment and new addresses in `deployment.json`, or the checks fail.
+* The live contracts must match this source byte for byte. A change in `contract/src`, `guard/src` or
+  `guard/comet/guard.patch` that changes the build needs a new deployment and new addresses in `deployment.json`, or
+  the checks fail.
 * Everything runs on Stellar's test network. Never point it at the main network.
 * Run `npm run format:check`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`.
