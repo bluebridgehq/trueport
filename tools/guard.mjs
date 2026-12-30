@@ -5,12 +5,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { Address, Asset, Contract, Keypair, Operation, hash, rpc } from '@stellar/stellar-sdk'
-import { USDC, act } from './app.mjs'
-import { compare, original } from './bring.mjs'
+import { USDC, act, sameCode } from './app.mjs'
+import { AUGUST, FACTORY } from './opinion.mjs'
+import { original } from './bring.mjs'
 import { bytes, classic, explorer, hex, list, live, number, payer, record, send, server, submit, who } from './stellar.mjs'
 
-const FACTORY = '0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd' // Balancer's, on Ethereum
-const COMET = '8abc28913035c07411ed5d134e6bfeab4723d97ddd4d1a22a0605d35c94d1a36' // Comet's code on Stellar's real network
 const ONE = 10_000_000n
 const file = (path) => new URL(`../guard/${path}`, import.meta.url)
 
@@ -43,8 +42,7 @@ await step('factory', async () => {
   const r = await act(send, key, 'factory', null, 0, creation)
   return { hash: r.hash, factory: hex(r.value.created) }
 })
-const same = await compare(FACTORY, facts.factory)
-if (!same.same) throw new Error("the factory is not Balancer's code")
+await sameCode('factory', facts, FACTORY)
 
 await step('original', async () => {
   const code = readFileSync(file('SecondOpinion.hex'), 'utf8').trim()
@@ -90,8 +88,8 @@ await step('trader', async () => {
 })
 await step('plain', async () => {
   const real = new rpc.Server('https://mainnet.sorobanrpc.com')
-  const wasm = Buffer.from(await real.getContractWasmByHash(Buffer.from(COMET, 'hex')))
-  if (Buffer.from(hash(wasm)).toString('hex') !== COMET) throw new Error("that is not Comet's code")
+  const wasm = Buffer.from(await real.getContractWasmByHash(Buffer.from(AUGUST, 'hex')))
+  if (Buffer.from(hash(wasm)).toString('hex') !== AUGUST) throw new Error("that is not Comet's code")
   const r = await create(wasm)
   return { hash: r.hash, plain: r.value }
 })

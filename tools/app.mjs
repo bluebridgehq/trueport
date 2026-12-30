@@ -48,8 +48,8 @@ export async function act(send, key, what, to, value, data) {
 
 /// Checks that a contract holds the same code on both networks, and returns its size. The router also carries
 /// the two addresses it was created with, so those are swapped for ours before comparing.
-export async function sameCode(name, ours) {
-  let there = (await ethereum('eth_getCode', ORIGINAL[name].home, 'latest')).toLowerCase()
+export async function sameCode(name, ours, home = ORIGINAL[name].home) {
+  let there = (await ethereum('eth_getCode', home, 'latest')).toLowerCase()
   if (name === 'router') for (const given of ['factory', 'weth']) there = there.replaceAll(ORIGINAL[given].home.slice(2), ours[given].slice(2))
   const here = hex(await ask('code', bytes(ours[name])))
   if (here !== there || here === '0x') throw new Error(`${name} is not the same code as on Ethereum`)

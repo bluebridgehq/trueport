@@ -7,9 +7,16 @@ import { Networks, Operation } from '@stellar/stellar-sdk'
 import { USDC, XLM_PRICE, app, read, sameCode, soon } from './app.mjs'
 import { ask, askContract, bytes, classic, courier, explorer, hex, live, number, payer, send, server, who } from './stellar.mjs'
 import { recent, replay, saved } from './replayer.mjs'
+import { AUGUST, FACTORY, attempt } from './opinion.mjs'
+import { hunt, words } from './hunt.mjs'
 
-const { uniswap, usdc, xlmPriceFeed } = live
-const BUILT = new URL('../contract/target/wasm32v1-none/release/verbatim.wasm', import.meta.url)
+const { uniswap, usdc, xlmPriceFeed, guard } = live
+const file = (path) => new URL(`../${path}`, import.meta.url)
+const SOURCES = [
+  ['Verbatim', live.contract, file('contract/target/wasm32v1-none/release/verbatim.wasm'), 'cd contract && stellar contract build'],
+  ['the guard', guard.contract, file('guard/target/wasm32v1-none/release/guard.wasm'), 'cd guard && stellar contract build'],
+  ['the pool with the guard', guard.guarded, file('guard/target/comet/guarded.wasm'), 'guard/comet/build.sh'],
+]
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 const count = (n) => n.toLocaleString('en')
 const expect = (fine, otherwise) => {
@@ -119,11 +126,40 @@ async function samePrice(ok) {
   throw new Error('the two prices are not the same')
 }
 
+const codeOf = async (contract) => digest(await server.getContractWasmByContractId(contract))
+
+async function secondOpinion(ok) {
+  const size = await sameCode('factory', guard, FACTORY)
+  ok(`Balancer's factory, which holds the original pool: all ${count(size)} bytes are the same on both networks`)
+  expect((await codeOf(guard.plain)) === AUGUST, "the pool without the guard is not Comet's code")
+  // A new seed every time, so these are never trades that we picked.
+  const seed = String(Math.floor(Math.random() * 1e6))
+  const [plain, guarded] = await Promise.all([guard.plain, guard.guarded].map((pool) => hunt(pool, { trades: 24, seed })))
+  const [wrong, missed, passed] = [
+    plain.filter((r) => r.went === 'differ'),
+    guarded.filter((r) => r.went === 'differ'),
+    guarded.filter((r) => r.went === 'agree'),
+  ]
+  expect(wrong.length, 'no random trade showed the mistake in the pool without the guard')
+  ok(`24 random trades on Comet's code from August 2026: ${wrong.length} left its books wrong, such as "${words(wrong[0].trade)}"`)
+  expect(!missed.length, `the guard let a wrong trade through: ${missed.length && words(missed[0].trade)}`)
+  expect(passed.length, 'the guard let nothing through')
+  ok(`the same 24 with the guard: ${passed.length} went through, all as the original does them, and none left the books wrong`)
+  const trick = { sold: live.xlm, bought: live.xlm, amount: 2_500_000_000n }
+  const [there, here] = await Promise.all([attempt(guard.plain, trick), attempt(guard.guarded, trick)])
+  expect(there.ok && here.objected, 'the guard did not stop the trick from August 2026')
+  ok('the trick that robbed Comet works without the guard, and the guard cancels it', guard.made['attack stopped'])
+}
+
 async function sameSource(ok) {
-  const there = digest(await server.getContractWasmByContractId(live.contract))
-  if (!existsSync(BUILT)) return ok('not checked, because the contract is not built here. Run: cd contract && stellar contract build', null, '--')
-  expect(there === digest(readFileSync(BUILT)), `the build here is not what is on Stellar, which is ${there}`)
-  ok(`the contract built here is byte for byte the one on Stellar, ${there.slice(0, 16)}…`)
+  for (const [what, contract, built, how] of SOURCES) {
+    const there = await codeOf(contract)
+    if (!existsSync(built)) ok(`${what}: not checked, because it is not built here. Run: ${how}`, null, '--')
+    else {
+      expect(there === digest(readFileSync(built)), `${what}: the build here is not what is on Stellar, which is ${there}`)
+      ok(`${what}: the build here is byte for byte the one on Stellar, ${there.slice(0, 16)}…`)
+    }
+  }
 }
 
 const CLAIMS = [
@@ -131,7 +167,8 @@ const CLAIMS = [
   ['Real Ethereum transactions give the same result on Stellar', sameResults],
   ['An Ethereum key can use it, and nobody can change what it signed', ethereumWallet],
   ["Ethereum apps can read Stellar's prices", samePrice],
-  ['The contract on Stellar is the code in this repository', sameSource],
+  ['A pool can ask its Ethereum original before it finishes a trade', secondOpinion],
+  ['The contracts on Stellar are the code in this repository', sameSource],
 ]
 
 console.log(`Verbatim is contract ${live.contract} on Stellar's test network`)
