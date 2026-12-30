@@ -153,9 +153,9 @@ export const ask = (fn, ...args) => askContract(live.contract, fn, ...args)
 
 /// Everything a call would read or write on Stellar.
 export async function touches(fn, ...args) {
-  const s = await simulate(new Contract(live.contract).call(fn, ...args), new Account(ANYONE, '0'))
-  return [...s.transactionData.getReadOnly(), ...s.transactionData.getReadWrite()]
+  return touched(await simulate(new Contract(live.contract).call(fn, ...args), new Account(ANYONE, '0')))
 }
+export const touched = ({ transactionData: d }) => [...d.getReadOnly(), ...d.getReadWrite()]
 
 export async function codeIsStored(hash) {
   return server.getContractData(live.contract, codeKey(hash), rpc.Durability.Persistent).then(

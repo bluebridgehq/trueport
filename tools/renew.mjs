@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { keccak256 } from 'ethers'
 import { Address, xdr } from '@stellar/stellar-sdk'
 import { app, soon } from './app.mjs'
+import { attempt } from './opinion.mjs'
 import { saved } from './replayer.mjs'
 import { bytes, extend, list, live, maybe, refill, server, symbol, touches, who, word } from './stellar.mjs'
 
@@ -35,10 +36,13 @@ const codes = saved().flatMap((hash) => {
   const { accounts } = JSON.parse(readFileSync(new URL(`../contract/tests/mainnet/${hash}.json`, import.meta.url)))
   return accounts.filter((a) => a.code !== '0x').map((a) => entry(live.contract, symbol('Code'), bytes(keccak256(a.code))))
 })
+// The guard, and the three pools to try it on.
+const trade = { sold: xlm, bought: usdc.stellar, amount: 10_000_000n }
+const pools = (await Promise.all(['plain', 'guarded', 'fixed'].map((name) => attempt(live.guard[name], trade)))).flatMap(({ keys }) => keys)
 // The XLM and USDC the contract holds for everyone.
 const held = [xlm, usdc.stellar].map((token) => entry(token, symbol('Balance'), who(live.contract)))
 
-const keys = [...new Map([...used, ...codes, ...held].map((k) => [k.toXDR('base64'), k])).values()]
+const keys = [...new Map([...used, ...codes, ...pools, ...held].map((k) => [k.toXDR('base64'), k])).values()]
 const { sequence } = await server.getLatestLedger()
 const found = []
 for (let i = 0; i < keys.length; i += 100) found.push(...(await server.getLedgerEntries(...keys.slice(i, i + 100))).entries)

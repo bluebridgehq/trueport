@@ -1,8 +1,12 @@
 // Tries trades on a Stellar pool and on the Ethereum original it was rewritten from, and compares them.
 import { Account, Contract, TransactionBuilder, Networks, StrKey, rpc, scValToNative } from '@stellar/stellar-sdk'
 import { Interface } from 'ethers'
-import { ask, askContract, bytes, hex, live, maybe, number, server, who, word } from './stellar.mjs'
+import { ask, askContract, bytes, hex, live, maybe, number, server, touched, who, word } from './stellar.mjs'
 
+/// Balancer's factory on Ethereum, which holds the pool's code and creates pools from it.
+export const FACTORY = '0x9424B1412450D0f8Fc2255FAf6046b98213B76Bd'
+/// The code that Comet's pools ran when they were robbed. It is still on Stellar's real network.
+export const AUGUST = '8abc28913035c07411ed5d134e6bfeab4723d97ddd4d1a22a0605d35c94d1a36'
 const NOBODY = '0x' + '0'.repeat(40)
 const MOST = 2n ** 127n - 1n
 const second = new Interface([
@@ -56,6 +60,7 @@ export async function attempt(pool, { sold, bought, amount, exactOut = false }) 
     before: books(before),
     after: books(after),
     cpu: Number(s.transactionData.build().resources.instructions),
+    keys: touched(s),
   }
 }
 
