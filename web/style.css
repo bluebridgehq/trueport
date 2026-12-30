@@ -802,14 +802,17 @@ details p {
 }
 .foot {
   margin-top: 112px;
-  background: #ffc61a;
-  border-top: 14px solid #1b1f4e;
+  background: #d8dff4;
 }
 .foot a {
   color: #1b1f4e;
+  text-decoration: none;
   display: flex;
   align-items: center;
   min-height: 36px;
+}
+.foot a:hover {
+  text-decoration: underline;
 }
 .foot .wide {
   display: grid;
