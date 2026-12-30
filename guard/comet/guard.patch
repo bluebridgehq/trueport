@@ -1,0 +1,164 @@
+diff --git a/contracts/src/c_pool/comet.rs b/contracts/src/c_pool/comet.rs
+index f772a48..37af4d4 100644
+--- a/contracts/src/c_pool/comet.rs
++++ b/contracts/src/c_pool/comet.rs
+@@ -16,6 +16,7 @@ use crate::c_pool::{
+         get_total_shares, read_controller, read_decimal, read_name, read_record, read_swap_fee,
+         read_symbol, read_tokens,
+     },
++    second_opinion,
+     storage_types::{SHARED_BUMP_AMOUNT, SHARED_LIFETIME_THRESHOLD},
+     token_utility::check_nonnegative_amount,
+ };
+@@ -90,15 +91,18 @@ impl CometPoolContract {
+         e.storage()
+             .instance()
+             .extend_ttl(SHARED_LIFETIME_THRESHOLD, SHARED_BUMP_AMOUNT);
+-        execute_swap_exact_amount_in(
+-            e,
+-            token_in,
++        let before = read_record(&e);
++        let done = execute_swap_exact_amount_in(
++            e.clone(),
++            token_in.clone(),
+             token_amount_in,
+-            token_out,
++            token_out.clone(),
+             min_amount_out,
+             max_price,
+             user,
+-        )
++        );
++        second_opinion::ask(&e, before, (token_in, token_amount_in), (token_out, done.0), false);
++        done
+     }
+ 
+     // User wants to get Y amount of Token B,
+@@ -116,15 +120,18 @@ impl CometPoolContract {
+         e.storage()
+             .instance()
+             .extend_ttl(SHARED_LIFETIME_THRESHOLD, SHARED_BUMP_AMOUNT);
+-        execute_swap_exact_amount_out(
+-            e,
+-            token_in,
++        let before = read_record(&e);
++        let done = execute_swap_exact_amount_out(
++            e.clone(),
++            token_in.clone(),
+             max_amount_in,
+-            token_out,
++            token_out.clone(),
+             token_amount_out,
+             max_price,
+             user,
+-        )
++        );
++        second_opinion::ask(&e, before, (token_in, done.0), (token_out, token_amount_out), true);
++        done
+     }
+ 
+     // Deposit X amount of Token A to get LP Token
+@@ -213,6 +220,12 @@ impl CometPoolContract {
+         write_controller(&e, manager);
+     }
+ 
++    // Names the contract that checks every trade. Only Callable by the Pool Admin, and only once
++    pub fn set_guard(e: Env, guard: Address) {
++        read_controller(&e).require_auth();
++        second_opinion::set_guard(&e, &guard);
++    }
++
+     // Only Callable by the Pool Admin
+     // Freezes Functions and only allows withdrawals
+     pub fn set_freeze_status(e: Env, val: bool) {
+diff --git a/contracts/src/c_pool/mod.rs b/contracts/src/c_pool/mod.rs
+index 8e7bd7d..968be7e 100644
+--- a/contracts/src/c_pool/mod.rs
++++ b/contracts/src/c_pool/mod.rs
+@@ -18,3 +18,5 @@ pub mod token_utility;
+ pub mod error;
+ // Bind Function
+ pub mod call_logic;
++// Second Opinion from Balancer's Original
++pub mod second_opinion;
+diff --git a/contracts/src/c_pool/second_opinion.rs b/contracts/src/c_pool/second_opinion.rs
+new file mode 100644
+index 0000000..5a2456f
+--- /dev/null
++++ b/contracts/src/c_pool/second_opinion.rs
+@@ -0,0 +1,75 @@
++//! Asks the guard whether Balancer's original pool would have made the same trade.
++use soroban_sdk::{
++    contractclient, contracttype, panic_with_error, symbol_short, unwrap::UnwrapOptimized, Address,
++    Env, Map, Symbol,
++};
++
++use super::{
++    error::Error,
++    metadata::{read_record, read_swap_fee},
++    storage_types::Record,
++};
++
++const GUARD: Symbol = symbol_short!("guard");
++
++#[contracttype]
++pub struct Side {
++    pub token: Address,
++    pub weight: i128,
++    pub scale: i128,
++    pub amount: i128,
++    pub before: i128,
++    pub after: i128,
++}
++
++#[contracttype]
++pub struct Trade {
++    pub sold: Side,
++    pub bought: Side,
++    pub exact_out: bool,
++    pub fee: i128,
++}
++
++#[contractclient(name = "GuardClient")]
++pub trait Guard {
++    fn check(e: Env, trade: Trade);
++}
++
++/// Can be set only once, so nobody can switch it off later.
++pub fn set_guard(e: &Env, guard: &Address) {
++    if e.storage().instance().has(&GUARD) {
++        panic_with_error!(e, Error::AlreadyInitialized);
++    }
++    e.storage().instance().set(&GUARD, guard);
++}
++
++/// `before` is what the books said when the trade began. Fails, and so cancels the trade, if the guard objects.
++pub fn ask(
++    e: &Env,
++    before: Map<Address, Record>,
++    sold: (Address, i128),
++    bought: (Address, i128),
++    exact_out: bool,
++) {
++    let Some(guard) = e.storage().instance().get::<_, Address>(&GUARD) else {
++        return;
++    };
++    let now = read_record(e);
++    let side = |(token, amount): (Address, i128)| {
++        let old = before.get(token.clone()).unwrap_optimized();
++        Side {
++            after: now.get(token.clone()).unwrap_optimized().balance,
++            before: old.balance,
++            weight: old.weight,
++            scale: old.scalar,
++            token,
++            amount,
++        }
++    };
++    GuardClient::new(e, &guard).check(&Trade {
++        sold: side(sold),
++        bought: side(bought),
++        exact_out,
++        fee: read_swap_fee(e),
++    });
++}
