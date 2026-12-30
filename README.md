@@ -169,6 +169,9 @@ Not real, or helped along by us:
 ## Limits
 
 * It has had no independent audit, so it should not hold real money yet.
+* MetaMask may show a "Malicious site" warning on the live page. Its checker answered "block" for every address we tried on
+  free hosts such as `up.railway.app`, even ones that do not exist, and gave no warning for ordinary domains. Use an
+  account with no real money in it, or the temporary wallet.
 * Everything has to fit in one Stellar transaction. [Will my app fit?](#will-my-app-fit) has the numbers.
 * Transactions with blobs or temporary smart accounts (types 3 and 4) are refused. The newest helper contracts,
   for blobs, BLS and Blake2, are missing, and calling one fails safely.

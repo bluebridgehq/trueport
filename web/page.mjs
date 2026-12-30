@@ -156,6 +156,7 @@ function shop() {
   $('next').disabled = busy || !!(me && short() && !state.back && !topUp)
   for (const id of ['other', 'there', 'back', 'amount']) $(id).disabled = busy
   write($('other'), !me ? 'No MetaMask? Use a temporary wallet' : temporary ? 'Use MetaMask instead' : 'Use another account')
+  $('warns').hidden = temporary
   write($('holds'), state.ready ? `You: ${xlm(state.xlm)} and ${money(state.usdc, state.usdc ? 2 : 0)} USDC` : 'You')
 }
 function say(text, stellar) {
