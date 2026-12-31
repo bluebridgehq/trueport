@@ -3,13 +3,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JsonRpcProvider, Transaction, Wallet, decodeRlp, encodeRlp, parseEther, toBeHex } from 'ethers'
 
+import { app } from '../../tools/app.mjs'
+import { buying, liquity, opening } from '../../tools/liquity.mjs'
+
 const live = JSON.parse(readFileSync(new URL('../../deployment.json', import.meta.url)))
 const home = process.argv[2] ?? 'http://localhost:8790'
 const provider = new JsonRpcProvider(home, live.chainId, { staticNetwork: true, pollingInterval: 1000 })
 const step = (what) => console.log('ok  ' + what)
 
 async function links() {
-  const pages = ['/', '/bring', '/cheat', '/check', '/fit', '/proof']
+  const pages = ['/', '/borrow', '/bring', '/cheat', '/check', '/fit', '/proof']
   const inside = new Map()
   const read = async (path) => {
     if (!inside.has(path)) {
@@ -72,6 +75,29 @@ async function fit() {
   )
 }
 
+async function borrow() {
+  const wallet = Wallet.createRandom(provider)
+  await provider.send('trueport_loanMoney', [wallet.address])
+  await assert.rejects(provider.send('trueport_loanMoney', [wallet.address]))
+  const had = await provider.getBalance(wallet.address)
+  const read = async (name, asks, args, kind = liquity) =>
+    kind.decodeFunctionResult(asks, await provider.call({ to: live.liquity[name], data: kind.encodeFunctionData(asks, args) }))
+  const send = async (transaction) => (await wallet.sendTransaction({ ...transaction, gasPrice: 0, type: 0 })).wait()
+  const close = { to: live.liquity.borrowerOperations, data: liquity.encodeFunctionData('closeTrove') }
+  await send(await opening(parseEther('35000')))
+  const { loans } = await read('multiTroveGetter', 'getMultipleSortedTroves', [-1, 30])
+  const { debt, coll } = loans.find((l) => l.owner === wallet.address)
+  assert.equal(coll, parseEther('35000'))
+  // The page tries it like this first, to explain a refusal before anyone signs.
+  await assert.rejects(provider.send('eth_call', [{ from: wallet.address, ...close }, 'latest']))
+  const [has] = await read('lusdToken', 'balanceOf', [wallet.address], app)
+  await send(await buying(debt - parseEther('200') - has, wallet.address))
+  await send(close)
+  assert.equal((await read('troveManager', 'getEntireDebtAndColl', [wallet.address])).debt, 0n)
+  assert((await provider.getBalance(wallet.address)) > (had * 95n) / 100n)
+  step('a loan from the original Liquity was opened, paid back with help from Uniswap, and closed, and the XLM came back')
+}
+
 async function cheat() {
   const { wallet, payment, forEthereum } = live.challenge
   const altered = (field, value) => {
@@ -127,5 +153,5 @@ async function tradeCheck() {
   step('random trades find the mistake in August’s code, and nothing in the fixed code or behind the guard')
 }
 
-await Promise.all([links(), bring(), fit(), cheat(), tradeCheck()])
+await Promise.all([links(), bring(), fit(), borrow(), cheat(), tradeCheck()])
 provider.destroy()
