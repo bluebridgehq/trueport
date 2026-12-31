@@ -250,6 +250,64 @@ export class Building extends Painter {
     })
     this.put('block', 0, -0.72, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
   }
+  // A loan. The gold pile is what the locked XLM is worth and the blue one is the debt, drawn to the same scale. The gold
+  // one has to stay above the ring.
+  loan() {
+    const { cover, open } = this.s.loan,
+      thin = 0.085,
+      step = thin * 2.16,
+      tall = (n) => Math.min(6.6, n * 2.45),
+      on = this.ease('mine', open ? 1 : 0, 5),
+      risk = this.ease('risk', cover < 1.1 ? 1 : 0, 8),
+      t = open ? this.since('opened', 1.6) : 1,
+      pile = (x, z, high, size, colour, late) => {
+        const count = Math.max(1, Math.round(high / step))
+        for (let k = 0; k < count; k++) {
+          const down = this.calm ? 1 : smooth(t * 2.6 - late - (k / count) * 0.9)
+          if (down <= 0) continue
+          const tint = k % 2 ? colour : blend(colour, WHITE, 0.24)
+          this.put(
+            'puck',
+            x,
+            0.1 + (k + 0.5) * step + (1 - down) * 5,
+            z,
+            size,
+            thin,
+            size,
+            0.03,
+            blend(blend(tint, WHITE, (1 - on) * 0.45), RED, colour === SUN ? risk * 0.8 : 0),
+            0,
+            risk * 0.12,
+          )
+        }
+        return 0.1 + count * step
+      }
+    this.put('puck', 0, -0.4, 0, 5.3, 0.4, 5.3, 0.1, INK)
+    this.put('puck', 0, 0.03, 0, 5.05, 0.06, 5.05, 0.03, '#f4f6ff')
+    const [x, z] = facing(-1.75, 0.2),
+      [bx, bz] = facing(2.5, 0.2),
+      top = pile(x, z, tall(this.ease('cover', cover, 9)), 1.5, SUN, 0),
+      owed = pile(bx, bz, tall(1), 1.05, BLUE, 0.7),
+      ring = 0.1 + tall(1.1),
+      parts = 40
+    for (let i = 0; i < parts; i++) {
+      const a = (i / parts) * Math.PI * 2
+      this.put('block', x + Math.cos(a) * 1.95, ring, z + Math.sin(a) * 1.95, 0.09, 0.09, 0.17, 0.04, blend(INK, RED, risk), -a, risk * 0.4)
+    }
+    for (const [across, near] of [
+      [-1.95, 0],
+      [1.95, 0],
+      [0, -1.95],
+    ]) {
+      const [px, pz] = facing(across, near)
+      this.put('block', x + px, ring / 2, z + pz, 0.05, ring / 2, 0.05, 0.02, blend(INK, RED, risk))
+    }
+    const [lx, lz] = facing(-1.95, 0)
+    this.spots.locked = [x, Math.max(top, ring), z]
+    this.spots.line = [x + lx, ring, z + lz]
+    this.spots.debt = [bx, owed, bz]
+    this.put('block', 0, -0.82, 0, 14, 0.01, 14, 0, WHITE, 0, -1)
+  }
   // The random trades, one block each. A block stands up when its answer is in, and the big trades are tall.
   hunt() {
     const { tries } = this.s,
@@ -621,6 +679,12 @@ export class Building extends Painter {
       up = 6.4 * cos + 1.8 * sin
       down = -1 * cos - 5 * sin
     }
+    if (name === 'loan') {
+      wide = 13.4
+      shift = w > 460 ? 26 : 0
+      up = 7.4 * cos + 1.4 * sin
+      down = -1 * cos - 5.4 * sin
+    }
     const scale = Math.min((slim ? w - 104 : w) / wide, h / (up - down))
     return { scale, x: left + w / 2 + shift, y: top + h / 2 + ((up + down) / 2) * scale, left, top, w, h, seen: r.width > 0 && top + h > -120 && top < H + 120 }
   }
@@ -677,7 +741,7 @@ export class Building extends Painter {
       at = {}
     // The floors come together as the page opens, and part a little while a swap goes through.
     this.open = (1 - smooth(this.since('open', 1.4, 0.15))) * 1.6 + 1.4 + this.ease('open', running ? 0.7 : 0, 4)
-    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field', 'pools', 'hunt'])
+    for (const name of ['tower', 'build', ...NAMES, 'move', 'try', 'replay', 'bring', 'cheat', 'field', 'pools', 'hunt', 'loan'])
       at[name] = this.rooms[name] ? this.where(name) : GONE
     this.at = at
     const { tower, build } = at,
@@ -797,7 +861,7 @@ export class Building extends Painter {
       const a = at[name]
       if (a.seen) {
         a.m = angle(name)
-        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: ['move', 'field', 'pools', 'hunt'].includes(name) })
+        passes.push({ g: this.group(make), tile, lift: 0, at: a, m: a.m, bare: ['move', 'field', 'pools', 'hunt', 'loan'].includes(name) })
       }
     }
     extra('move', 5, () => this.move())
@@ -828,6 +892,7 @@ export class Building extends Painter {
     extra('field', 5, () => this.field())
     extra('pools', 5, () => this.pools())
     extra('hunt', 6, () => this.hunt())
+    extra('loan', 5, () => this.loan())
     extra('cheat', 5, () => {
       this.shell(0)
       this.cheat()
