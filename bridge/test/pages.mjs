@@ -9,7 +9,7 @@ const provider = new JsonRpcProvider(home, live.chainId, { staticNetwork: true, 
 const step = (what) => console.log('ok  ' + what)
 
 async function links() {
-  const pages = ['/', '/bring', '/cheat', '/check', '/proof']
+  const pages = ['/', '/bring', '/cheat', '/check', '/fit', '/proof']
   const inside = new Map()
   const read = async (path) => {
     if (!inside.has(path)) {
@@ -48,6 +48,28 @@ async function bring() {
   assert.equal((await provider.send('trueport_checkCopy', [there, live.uniswap.factory])).same, false)
   await assert.rejects(provider.send('trueport_original', [live.challenge.wallet]))
   step(`a contract from Ethereum was put on Stellar: all ${copy.size.toLocaleString('en')} bytes are the same, and it calls itself Wrapped Ether`)
+}
+
+async function fit() {
+  const usdt = '0xdac17f958d2ee523a2206206994597c13d831ec7'
+  let job = await provider.send('trueport_fit', [usdt])
+  while (job.step !== 'done') {
+    await new Promise((done) => setTimeout(done, 1500))
+    job = await provider.send('trueport_fitState', [usdt])
+  }
+  assert(!job.problem, job.problem?.message)
+  assert.equal(job.results.length, job.picked)
+  const ran = job.results.filter((r) => r.verdict === 'same')
+  assert(ran.length && ran.every((r) => r.share > 0 && r.share < 0.1 && r.transaction))
+  assert(!job.results.some((r) => ['different', 'big'].includes(r.verdict)))
+  for (const [asked, why] of [
+    ['0x12', 'wrong'],
+    [null, 'wrong'],
+  ])
+    assert.equal((await provider.send('trueport_fit', [asked])).problem.why, why)
+  step(
+    `USDT fits: ${ran.length} of its latest ${job.picked} transactions ran again with the same answer, and the largest used ${(Math.max(...ran.map((r) => r.share)) * 100).toFixed(1)}% of the limit`,
+  )
 }
 
 async function cheat() {
@@ -105,5 +127,5 @@ async function tradeCheck() {
   step('random trades find the mistake in August’s code, and nothing in the fixed code or behind the guard')
 }
 
-await Promise.all([links(), bring(), cheat(), tradeCheck()])
+await Promise.all([links(), bring(), fit(), cheat(), tradeCheck()])
 provider.destroy()
