@@ -20,7 +20,7 @@ const CALLS = {
 export const live = await fetch('/deployment.json').then((r) => r.json())
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase()
-const word = (v) => BigInt(v).toString(16).padStart(64, '0')
+export const word = (v) => BigInt(v).toString(16).padStart(64, '0')
 const words = (h) =>
   h
     .slice(2)
@@ -41,7 +41,7 @@ export async function rpc(method, params = []) {
   if (error) throw Object.assign(new Error(error.message), error)
   return result
 }
-const read = async (to, data) => words(await rpc('eth_call', [{ to, data }, 'latest']))
+export const read = async (to, data) => words(await rpc('eth_call', [{ to, data }, 'latest']))
 
 /// What the pool holds, in XLM and USDC.
 export async function pool() {
@@ -133,7 +133,7 @@ export async function balances() {
 export const getTestMoney = () => rpc('trueport_testMoney', [me])
 
 /// Makes sure the wallet is on our network, with the account it has open now.
-async function ready() {
+export async function ready() {
   const [account] = await provider.request({ method: 'eth_accounts' })
   if (!same(account, me)) me = account ?? (await choose())
   await onNetwork()
@@ -164,9 +164,9 @@ async function sign(make, tell, refused) {
 }
 
 /// Has the wallet sign one transaction for a contract, or for creating one when there is no `to`.
-export async function transact(transaction, tell) {
+export async function transact(transaction, tell, asking = 'Waiting for you in MetaMask.') {
   await ready()
-  tell(temporary ? 'Signing it.' : 'Waiting for you in MetaMask.')
+  tell(temporary ? 'Signing it.' : asking)
   return sign(() => transaction, tell, 'The contract refused it. Nothing changed.')
 }
 
