@@ -82,8 +82,34 @@ So the guard stopped every wrong trade, and none of the good ones. Try it on
 
 ## Will my app fit?
 
-Everything an app does in one go has to fit in one Stellar transaction, which has a limit on computing. To see what that
-means for real apps, we measured the 555 contract transactions that ran out of
+Everything an app does in one go has to fit in one Stellar transaction, which has a limit on computing. An ordinary
+Uniswap swap uses about 4% of it. To find out about your own contract, paste its address on
+[this page](https://trueport.up.railway.app/fit), or run `npm run fit` with the address. It takes the contract's latest real
+transactions, runs them again on Stellar and tells you how much of the limit each one used.
+
+We did that for the 50 contracts that did the most work on Ethereum in one day, with up to 10 random transactions of each.
+For 43 of the 50, nothing was too big. These are 12 of them, with the share of the limit their transactions used:
+
+| Contract | Ran | Typical | Highest | Too big |
+| --- | --- | --- | --- | --- |
+| USDC, a dollar token | 10 of 10 | 1.6% | 1.7% | 0 |
+| Uniswap v2 router | 8 of 10 | 3.5% | 3.6% | 0 |
+| Uniswap v4 positions | 10 of 10 | 6.0% | 31.6% | 0 |
+| MetaMask Swap | 4 of 10 | 8.7% | 9.0% | 0 |
+| 1inch | 9 of 10 | 1.4% | 19.3% | 0 |
+| Aave v3, lending | 10 of 10 | 10.2% | 13.9% | 0 |
+| OpenSea Seaport | 9 of 10 | 2.4% | 27.4% | 1 |
+| EntryPoint 0.7, smart wallets | 7 of 10 | 9.5% | 24.8% | 0 |
+| LI.FI, moves tokens between networks | 9 of 10 | 6.4% | 20.4% | 0 |
+| KyberSwap | 10 of 10 | 18.1% | 60.7% | 0 |
+| ParaSwap | 9 of 10 | 11.7% | 20.2% | 1 |
+| Uniswap Universal Router | 8 of 10 | 9.5% | 11.5% | 2 |
+
+Six had at least one that was too big, 7 of the 479 in all, and one was not called while we tested. All 7 used more than
+780,000 gas. A row where fewer ran than we tried has some that need an earlier transaction or are of a kind that does not
+work yet. [All 50, and how we picked them](docs/EVIDENCE.md#the-50-contracts-that-did-the-most-work).
+
+For transactions of every kind, we measured the 555 contract transactions that ran out of
 [1,000 taken from Ethereum at random](docs/EVIDENCE.md#1000-transactions-at-random):
 
 | Gas used on Ethereum | Transactions | Share of the limit, typical | Share of the limit, highest |
@@ -94,7 +120,7 @@ means for real apps, we measured the 555 contract transactions that ran out of
 | 300,000 to 600,000 | 20 | 13.3% | 58.1% |
 | Over 600,000 | 6 | 56.7% | 97.1% |
 
-* **Fits easily:** 520 of the 555 used less than a tenth of the limit. A Uniswap swap uses about 4%.
+* **Fits easily:** 520 of the 555 used less than a tenth of the limit.
 * **Test it first:** anything over 600,000 gas. Some fit and some will not.
 * **Does not fit:** 2 of the 1,000 were too big. They used 2.9 and 6.4 million gas.
 * **Creating a contract** also has to fit. Uniswap's router, 21,943 bytes where Ethereum allows 24,576, used 3.4%.
@@ -133,6 +159,8 @@ npm run replay        # runs a real, recent Ethereum transaction again on Stella
 npm run replay all    # does it for the 29 saved in contract/tests/mainnet, which never expire
 npm run swap          # trades 10 test XLM for test USDC through the original Uniswap code
 npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract from Ethereum on Stellar, here Bored Ape
+npm run fit 0x7a250d5630b4cf539739df2c5dacb4c659f2488d      # runs a contract's latest transactions on Stellar and says how much
+                      # of the limit each one used, here Uniswap's router
 npm run hunt          # makes random trades on Comet's August code and on Balancer's original, and finds the mistake
 ```
 
@@ -177,8 +205,9 @@ Not real, or helped along by us:
   for blobs, BLS and Blake2, are missing, and calling one fails safely.
 * Stellar puts data away when nobody has paid to keep it. Everything the page uses is paid for until late June 2027,
   and `npm run renew` pays for longer. Data that was put away is not lost, and can be brought back.
-* Contracts cannot see old block hashes, because Stellar does not show them. That is why 1 of the 1,000 transactions
-  came out different. The random number they can read is predictable, so it must not decide a lottery.
+* Contracts cannot see old block hashes, because Stellar does not show them. That is why 1 of the 1,000 random
+  transactions, and 1 of the 479 from popular contracts, came out different. The random number contracts can read is
+  predictable, so it must not decide a lottery.
 * Whoever issues a Stellar token may be able to freeze it or take it back. That stays true here.
 * A replay can differ when an earlier transaction in the same block changed what this one saw. The command says
   so, and checks that Ethereum's own software gives the same answer from the same starting point.

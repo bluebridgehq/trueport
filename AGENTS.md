@@ -47,6 +47,7 @@ stellar contract build
 comet/build.sh    # fetches Comet's code, adds the guard and builds it
 ```
 
+`npm run fit 0x…` runs an Ethereum contract's latest transactions on Stellar and reports how much of the limit each one used.
 `npm run hunt plain 40` makes 40 random trades on a pool and on its original, and reports where they differ.
 
 ## Before changing anything
