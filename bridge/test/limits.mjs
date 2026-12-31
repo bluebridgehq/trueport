@@ -1,6 +1,7 @@
 // Checks how much one visitor may ask for: node bridge/test/limits.mjs
 import assert from 'node:assert/strict'
 import { allowed } from '../limits.mjs'
+import { answer } from '../methods.mjs'
 
 const start = 1_800_000_000_000
 const ask = (visitor, method, times, at = start) => Array.from({ length: times }, () => allowed(visitor, method, at)).filter(Boolean).length
@@ -16,6 +17,11 @@ console.log('ok  it may start 12 more each minute, and never more than 12 at onc
 
 assert.equal(ask('203.0.113.3', 'trueport_fit', 10), 4)
 console.log('ok  it may check 4 contracts at once, because each check is several replays')
+
+const wrong = { method: 'trueport_fit', params: ['0x12'] }
+for (let i = 0; i < 10; i++) assert.equal((await answer(wrong, '203.0.113.4')).result?.problem.why, 'wrong')
+assert.equal(ask('203.0.113.4', 'trueport_fit', 10, Date.now()), 3)
+console.log('ok  a mistyped address costs almost nothing, because it starts no check')
 
 assert.equal(ask('127.0.0.1', 'trueport_replay', 100), 100)
 assert.equal(ask('::1', 'trueport_replay', 100), 100)

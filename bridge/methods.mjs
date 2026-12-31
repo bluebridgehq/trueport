@@ -8,7 +8,7 @@ import { scValToNative } from '@stellar/stellar-sdk'
 import { ask, bytes, courier, hex, live, maybe, number, payer, reached, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
 import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
-import { fitState, startFit } from './fits.mjs'
+import { fitState, startFit, startsWork } from './fits.mjs'
 import { allowed } from './limits.mjs'
 import { huntSome, tradeCheck } from './check.mjs'
 import { another, replayState, startReplay } from './replays.mjs'
@@ -314,7 +314,8 @@ export async function answer(q, visitor) {
   const head = { jsonrpc: '2.0', id: q?.id ?? null }
   try {
     if (!Object.hasOwn(METHODS, q?.method)) throw problem(`the method ${q?.method} is not supported`, -32601)
-    if (!allowed(visitor, q.method)) throw problem('That is a lot at once. Please wait a minute and try again', -32005)
+    const free = q.method === 'trueport_fit' && !startsWork(q.params ?? [])
+    if (!allowed(visitor, free ? 'trueport_fitState' : q.method)) throw problem('That is a lot at once. Please wait a minute and try again', -32005)
     return { ...head, result: await METHODS[q.method](q.params ?? []) }
   } catch (e) {
     const { rpc: code = -32000, data } = e

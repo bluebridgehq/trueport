@@ -42,12 +42,21 @@ function next() {
   while (running < AT_ONCE && line.length) work(jobs.get(line.shift()))
 }
 
+const real = (asked) => typeof asked === 'string' && /^0x[0-9a-f]{40}$/i.test(asked)
+function shared(address) {
+  const old = jobs.get(address)
+  if (old && (old.step !== 'done' || (!old.problem && Date.now() - old.at < FRESH))) return old
+}
+
+/// Whether asking for this check starts new work, which is what we limit.
+export const startsWork = ([asked]) => real(asked) && !shared(asked.toLowerCase())
+
 /// Starts a check. Someone who asks for one that is running, or finished lately, shares it.
 export function startFit([asked]) {
-  if (typeof asked !== 'string' || !/^0x[0-9a-f]{40}$/i.test(asked)) return refuse(asked, 'wrong', 'That is not an Ethereum address')
+  if (!real(asked)) return refuse(asked, 'wrong', 'That is not an Ethereum address')
   const address = asked.toLowerCase()
-  const old = jobs.get(address)
-  if (old && (old.step !== 'done' || (!old.problem && Date.now() - old.at < FRESH))) return show(old)
+  const old = shared(address)
+  if (old) return show(old)
   if (line.length >= WAITING) return refuse(address, 'busy', 'A lot of people are checking right now. Please try again in a minute')
   for (const [a, job] of jobs) if (job.step === 'done' && jobs.size > 200) jobs.delete(a)
   const job = { address, step: 'waiting', results: [] }
