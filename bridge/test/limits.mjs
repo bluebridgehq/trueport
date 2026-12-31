@@ -14,6 +14,9 @@ assert.equal(ask('203.0.113.1', 'trueport_replay', 5, start + 10_000), 2)
 assert.equal(ask('203.0.113.1', 'trueport_replay', 50, start + 3600_000), 12)
 console.log('ok  it may start 12 more each minute, and never more than 12 at once')
 
+assert.equal(ask('203.0.113.3', 'trueport_fit', 10), 4)
+console.log('ok  it may check 4 contracts at once, because each check is several replays')
+
 assert.equal(ask('127.0.0.1', 'trueport_replay', 100), 100)
 assert.equal(ask('::1', 'trueport_replay', 100), 100)
 console.log('ok  someone running it on their own computer is not limited')

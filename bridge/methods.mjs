@@ -8,6 +8,7 @@ import { scValToNative } from '@stellar/stellar-sdk'
 import { ask, bytes, courier, hex, live, maybe, number, payer, reached, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
 import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
+import { fitState, startFit } from './fits.mjs'
 import { allowed } from './limits.mjs'
 import { huntSome, tradeCheck } from './check.mjs'
 import { another, replayState, startReplay } from './replays.mjs'
@@ -297,6 +298,9 @@ const METHODS = {
   trueport_replay: startReplay,
   trueport_replayState: replayState,
   trueport_recentTransaction: another,
+  /// Runs a contract's latest Ethereum transactions on Stellar, to see whether it fits. Ask again until it is done.
+  trueport_fit: startFit,
+  trueport_fitState: fitState,
   /// Finds a contract on Ethereum and the bytes that create it here. Sending those is up to the person's wallet.
   trueport_original: ([address]) => original(String(address)),
   trueport_checkCopy: checkCopy,
