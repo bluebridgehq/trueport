@@ -153,5 +153,7 @@ async function tradeCheck() {
   step('random trades find the mistake in August’s code, and nothing in the fixed code or behind the guard')
 }
 
-await Promise.all([links(), bring(), fit(), borrow(), cheat(), tradeCheck()])
+await Promise.all([links(), bring(), fit(), cheat(), tradeCheck()])
+// On its own, because the live page only does so much at once for one visitor.
+await borrow()
 provider.destroy()
