@@ -5,6 +5,7 @@ const VISITORS = 10_000
 // What takes real work, or costs our accounts test XLM. Anything else counts as one.
 const COST = {
   trueport_fit: 300,
+  trueport_loanMoney: 200,
   trueport_replay: 100,
   trueport_testMoney: 60,
   trueport_original: 40,

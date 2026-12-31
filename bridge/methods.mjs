@@ -5,7 +5,7 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { Transaction, getAddress, keccak256 } from 'ethers'
 import { scValToNative } from '@stellar/stellar-sdk'
-import { ask, bytes, courier, hex, live, maybe, number, payer, reached, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
+import { ask, bytes, courier, fill, hex, live, maybe, number, payer, reached, refill, send, server, symbol, who, word } from '../tools/stellar.mjs'
 import { answers, compare, isAddress, original } from '../tools/bring.mjs'
 import { checkPrice } from '../tools/price.mjs'
 import { fitState, startFit, startsWork } from './fits.mjs'
@@ -20,6 +20,8 @@ const NO_BLOOM = '0x' + '0'.repeat(512)
 const MAX_GAS = 30_000_000
 const TEST_XLM = 50n
 const GIFTS_AN_HOUR = 100
+const LOANS_AN_HOUR = 30
+const FOR_A_LOAN = 4 // new accounts of the test faucet, with just under 10,000 XLM each
 const HOUR = 3600_000
 const REMEMBERED = 5000
 const quantity = (n) => '0x' + BigInt(n).toString(16)
@@ -204,23 +206,31 @@ async function logs([f]) {
     .filter((log) => log && fits(log))
 }
 
-const given = new Map()
-/// Test money, for the test network only: enough XLM to try things.
-async function testMoney([address]) {
-  const a = getAddress(address).toLowerCase()
-  for (const [one, at] of given) if (Date.now() - at > HOUR) given.delete(one)
-  if (given.has(a)) throw problem('This address already got test XLM in the last hour')
-  if (given.size >= GIFTS_AN_HOUR) throw problem('A lot of people are trying this right now. Please come back in an hour')
-  given.set(a, Date.now())
-  try {
-    await refill().catch((e) => console.log(`The faucet did not refill us: ${e.message}`))
-    const r = await send('deposit', who((await payer()).publicKey()), who(live.xlm), bytes(a), number(TEST_XLM * 10_000_000n, 'i128'))
-    return r.hash
-  } catch (e) {
-    given.delete(a)
-    throw e
+/// Test money, for the test network only. Each address gets it once an hour, and only so many of them do.
+function gift(most, give) {
+  const given = new Map()
+  return async ([address]) => {
+    const a = getAddress(address).toLowerCase()
+    for (const [one, at] of given) if (Date.now() - at > HOUR) given.delete(one)
+    if (given.has(a)) throw problem('This address already got test XLM in the last hour')
+    if (given.size >= most) throw problem('A lot of people are trying this right now. Please come back in an hour')
+    given.set(a, Date.now())
+    try {
+      return await give(a)
+    } catch (e) {
+      given.delete(a)
+      throw e
+    }
   }
 }
+/// Enough XLM to try things.
+const testMoney = gift(GIFTS_AN_HOUR, async (a) => {
+  await refill().catch((e) => console.log(`The faucet did not refill us: ${e.message}`))
+  const r = await send('deposit', who((await payer()).publicKey()), who(live.xlm), bytes(a), number(TEST_XLM * 10_000_000n, 'i128'))
+  return r.hash
+})
+/// Enough for a loan from Liquity, whose smallest one needs more than 20,000 XLM.
+const loanMoney = gift(LOANS_AN_HOUR, async (a) => (await fill(a, FOR_A_LOAN)).map((r) => r.hash))
 
 /// Asks the contract to run a signed transaction without saving it, and says what it thought of it.
 async function attempt([raw]) {
@@ -294,6 +304,7 @@ const METHODS = {
     return t ? { waiting: t.waiting, failed: t.failed, ok: t.ok, signer: t.signer, stellar: t.stellar, created: t.created } : null
   },
   trueport_testMoney: testMoney,
+  trueport_loanMoney: loanMoney,
   /// Replays an Ethereum transaction on Stellar. The answer says how far it is, so ask again until it is done.
   trueport_replay: startReplay,
   trueport_replayState: replayState,
