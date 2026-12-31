@@ -2,10 +2,12 @@
 // It needs only Node. Nothing here trusts a saved answer from us, and one wrong result makes it fail.
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { Transaction, Wallet, decodeRlp, encodeRlp, formatUnits, parseEther, toBeHex } from 'ethers'
+import { Transaction, Wallet, decodeRlp, encodeRlp, formatEther, formatUnits, parseEther, toBeHex } from 'ethers'
 import { Networks, Operation } from '@stellar/stellar-sdk'
 import { USDC, XLM_PRICE, app, read, sameCode, soon } from './app.mjs'
-import { ask, askContract, bytes, classic, courier, explorer, hex, live, number, payer, send, server, who } from './stellar.mjs'
+import { ask, askContract, bytes, classic, courier, explorer, fill, hex, live, number, payer, send, server, who } from './stellar.mjs'
+import { ON_ETHEREUM, buying, liquity, opening, see } from './liquity.mjs'
+import { compare } from './bring.mjs'
 import { recent, replay, saved } from './replayer.mjs'
 import { AUGUST, FACTORY, attempt } from './check.mjs'
 import { hunt, words } from './hunt.mjs'
@@ -59,28 +61,26 @@ function raise(raw) {
   return raw.slice(0, 4) + encodeRlp(fields).slice(2)
 }
 
-async function ethereumWallet(ok) {
-  const key = await payer()
+const nobody = bytes('0x' + '0'.repeat(40))
+/// A brand new Ethereum key, what it signs, and how that is delivered.
+function newWallet(gasLimit) {
   const wallet = Wallet.createRandom()
-  const nobody = bytes('0x' + '0'.repeat(40))
-  const dollars = async () => (await read(usdc.ethereum, 'balanceOf', wallet.address))[0]
-  const sign = (nonce, to, name, args, value = 0n) =>
-    wallet.signTransaction({
-      type: 2,
-      chainId: live.chainId,
-      nonce,
-      to,
-      value,
-      data: app.encodeFunctionData(name, args),
-      gasLimit: 400_000,
-      maxFeePerGas: 0,
-      maxPriorityFeePerGas: 0,
-    })
+  const fees = { maxFeePerGas: 0, maxPriorityFeePerGas: 0 }
+  const sign = (nonce, to, data, value = 0n) => wallet.signTransaction({ type: 2, chainId: live.chainId, nonce, to, value, data, gasLimit, ...fees })
   const run = async (raw) => {
     const r = await courier(wallet.address, 'execute', bytes(raw), nobody)
     expect(r.value.ok && hex(r.value.from) === wallet.address.toLowerCase(), 'the contract did not do what the wallet signed')
     return r.hash
   }
+  return { address: wallet.address, sign, run }
+}
+
+async function ethereumWallet(ok) {
+  const key = await payer()
+  const wallet = newWallet(400_000)
+  const { run } = wallet
+  const dollars = async () => (await read(usdc.ethereum, 'balanceOf', wallet.address))[0]
+  const sign = (nonce, to, name, args, value) => wallet.sign(nonce, to, app.encodeFunctionData(name, args), value)
   const refused = (raw, reason) =>
     ask('execute', bytes(raw), nobody).then(
       () => expect(false, 'the contract accepted a transaction it should refuse'),
@@ -110,6 +110,36 @@ async function ethereumWallet(ok) {
   expect((await balance()) - before === got, 'the USDC did not arrive')
   expect((await dollars()) === 0n, 'the USDC was not taken from the Ethereum address')
   ok('that USDC arrived in an ordinary Stellar account', sent)
+}
+
+async function loans(ok) {
+  const compared = await Promise.all(Object.entries(ON_ETHEREUM).map(async ([name, there]) => [name, await compare(there, live.liquity[name])]))
+  for (const [name, { same }] of compared) expect(same, `Liquity's ${name} is not the same code as on Ethereum`)
+  const [size, written] = ['size', 'written'].map((what) => count(compared.reduce((sum, [, c]) => sum + c[what], 0)))
+  ok(`Liquity's ${compared.length} contracts: all ${size} bytes are the same on both networks, apart from ${written} they wrote into themselves when created`)
+  const wallet = newWallet(2_000_000)
+  await fill(wallet.address, 4)
+  const xlm = async () => BigInt(hex((await ask('account', bytes(wallet.address)))[0]))
+  const loan = async () => see('troveManager', 'getEntireDebtAndColl', [wallet.address])
+  const send = async (nonce, { to, value, data }) => wallet.run(await wallet.sign(nonce, to, data, value))
+  const before = await xlm()
+  const locked = (before * 9n) / 10n
+  const opened = await send(0, await opening(locked))
+  const { debt, coll } = await loan()
+  expect(coll === locked, 'the XLM was not locked')
+  ok(
+    `a brand new Ethereum key locked ${count(Number(formatEther(locked)))} XLM and borrowed 1,800 dollars, so it owes ${count(Number(formatEther(debt)))}`,
+    opened,
+  )
+  const [has] = await see('lusdToken', 'balanceOf', [wallet.address], app)
+  // Liquity burns the 200 it set aside by itself.
+  const missing = debt - parseEther('200') - has
+  await send(1, await buying(missing, wallet.address))
+  const closed = await send(2, { to: live.liquity.borrowerOperations, value: 0n, data: liquity.encodeFunctionData('closeTrove') })
+  expect((await loan()).debt === 0n, 'the loan is still open')
+  const spent = before - (await xlm())
+  expect(spent > 0n && spent < before / 20n, 'the XLM did not come back')
+  ok(`it bought the missing ${Number(formatEther(missing))} on Uniswap, paid everything back, and got all the locked XLM out`, closed)
 }
 
 async function samePrice(ok) {
@@ -164,6 +194,7 @@ async function sameSource(ok) {
 
 const CLAIMS = [
   ['The original Uniswap is on Stellar, unchanged', sameApp],
+  ['So is the original Liquity, and people can borrow from it', loans],
   ['Real Ethereum transactions give the same result on Stellar', sameResults],
   ['An Ethereum key can use it, and nobody can change what it signed', ethereumWallet],
   ["Ethereum apps can read Stellar's prices", samePrice],
