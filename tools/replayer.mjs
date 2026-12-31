@@ -128,3 +128,16 @@ export async function replay(hash, tell = () => {}) {
   const want = await control()
   return { ...result, verdict: want.logs && equal(stellar, summary(want)) ? 'depends' : 'different' }
 }
+
+/// The same, but it waits when the free Ethereum node turns us away, which says nothing about the transaction.
+export async function patiently(hash, most = 8) {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await replay(hash)
+    } catch (e) {
+      if (['big', 'kind'].includes(e.why)) return { verdict: e.why }
+      if (tries === most || e.why === 'old') return { verdict: 'not run', problem: e.message }
+      await new Promise((done) => setTimeout(done, 5000 * tries))
+    }
+  }
+}

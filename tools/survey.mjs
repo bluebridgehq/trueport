@@ -3,7 +3,7 @@
 // Each block gives up to twelve, picked from everything in it, including the kinds that cannot be replayed.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { ask as ethereum } from './ethereum.mjs'
-import { replay } from './replayer.mjs'
+import { patiently } from './replayer.mjs'
 
 const [wanted, file] = [Number(process.argv[2]), process.argv[3]]
 if (!(wanted > 0) || !file) {
@@ -46,19 +46,6 @@ async function fill() {
   }
 }
 
-async function run(t) {
-  // The free Ethereum node turns us away when it is busy, which says nothing about the transaction, so those wait for another try.
-  for (let tries = 1; ; tries++) {
-    try {
-      return await replay(t.hash)
-    } catch (e) {
-      if (['big', 'kind'].includes(e.why)) return { verdict: e.why }
-      if (tries === 8) return { verdict: 'not run', problem: e.message }
-      await sleep(5000 * tries)
-    }
-  }
-}
-
 const count = {}
 async function work() {
   while (left > 0 || queue.length) {
@@ -67,7 +54,7 @@ async function work() {
       await sleep(500)
       continue
     }
-    const r = await run(t)
+    const r = await patiently(t.hash)
     const row = [t.hash, Number(t.blockNumber), Number(t.type), action(t), r.ethereum?.gas, r.ethereum?.events, r.verdict, r.transaction, r.share?.toFixed(4)]
     appendFileSync(file, row.map((x) => x ?? '').join(',') + '\n')
     count[r.verdict] = (count[r.verdict] ?? 0) + 1
