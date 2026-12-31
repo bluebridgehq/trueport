@@ -43,11 +43,12 @@ async function sameResults(ok) {
     )
   }
   await Promise.all(three.map(async (hash) => tell(await replay(hash), 'saved')))
-  // Some cannot run alone, because of an earlier one in their block, or are too big. Those are named, not hidden.
+  // Some cannot run alone, because of an earlier one in their block, are too big or read an old block hash. Those are named, not hidden.
   for (let tries = 0; tries < 6; tries++) {
     const [hash] = await recent(1)
     const r = await replay(hash).catch((e) => (['big', 'kind', 'node'].includes(e.why) ? { skipped: e.message } : Promise.reject(e)))
     if (r.verdict === 'depends') r.skipped = 'it needs an earlier transaction from its block'
+    if (r.oldHash) r.skipped = 'it reads an old block hash, which Stellar does not show (see Limits in the README)'
     if (!r.skipped) return tell(r, 'from the last minute')
     ok(`skipped ${hash.slice(0, 10)}…: ${r.skipped}`, null, '--')
   }

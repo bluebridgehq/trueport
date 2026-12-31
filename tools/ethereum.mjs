@@ -151,8 +151,22 @@ const limited = (next) => async (e) => {
   return next()
 }
 
+const [BLOCKHASH, ISZERO, PUSH1, PUSH32] = [0x40, 0x15, 0x60, 0x7f]
+export const LESS_GAS = 17
+/// The same code, but every old block hash it asks for is zero, as on Stellar. ISZERO turns a block number into zero
+/// and costs LESS_GAS less. Gives nothing back when the code never asks.
+export function withoutOldHashes(code) {
+  const b = Buffer.from(code.slice(2), 'hex')
+  let found = false
+  for (let i = 0; i < b.length; i++) {
+    if (b[i] === BLOCKHASH) [b[i], found] = [ISZERO, true]
+    else if (b[i] >= PUSH1 && b[i] <= PUSH32) i += b[i] - PUSH1 + 1
+  }
+  return found ? '0x' + b.toString('hex') : null
+}
+
 // What Ethereum's own software gets when it runs the transaction from the same starting state.
-export async function simulate({ t, block }, before) {
+export async function simulate({ t, block }, before, stateOverrides) {
   const call = { from: t.from, to: t.to ?? undefined, input: t.input, value: t.value, gas: t.gas, nonce: t.nonce }
   if (t.maxFeePerGas) Object.assign(call, { maxFeePerGas: t.maxFeePerGas, maxPriorityFeePerGas: t.maxPriorityFeePerGas })
   else call.gasPrice = t.gasPrice
@@ -165,7 +179,7 @@ export async function simulate({ t, block }, before) {
     prevRandao: block.mixHash,
     baseFeePerGas: block.baseFeePerGas,
   }
-  const run = () => ask('eth_simulateV1', { blockStateCalls: [{ blockOverrides, calls: [call] }], validation: true }, before)
+  const run = () => ask('eth_simulateV1', { blockStateCalls: [{ blockOverrides, stateOverrides, calls: [call] }], validation: true }, before)
   // Now and then the free node says it reached a limit of its own. That is no answer, and another try may get one.
   const [r] = await run()
     .catch(limited(run))

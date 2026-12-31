@@ -259,6 +259,10 @@ const PROBLEMS = {
   busy: ['A lot of people are comparing.', 'Please try again in a minute.'],
   node: ["The free Ethereum service isn't answering.", 'We read recent transactions from it. The first three above are saved here, so they still work.'],
   depends: ["This one can't run alone.", "It needs an earlier transaction first. Ethereum's own software can't run it alone either, so try another."],
+  oldHash: [
+    'The answers are different, and we know why.',
+    "This one uses the hash of an old block. Stellar doesn't show those to apps, so this is a known limit. Both answers are below.",
+  ],
   different: ['The answers are different.', "That shouldn't happen, and we'd like to know about it. Both answers are below."],
 }
 const working = ({ step, place, contracts }) =>
@@ -344,7 +348,7 @@ async function compare(wanted, button) {
     if (!result) return fail(why)
     if (result.verdict === 'different') {
       change({ replay: 'problem' })
-      return verdict(...PROBLEMS.different, result)
+      return verdict(...PROBLEMS[result.oldHash ? 'oldHash' : 'different'], result)
     }
     change({ replay: 'answered', run: parseInt(result.hash.slice(2, 6), 16) % 97 })
     building?.begin('compared')

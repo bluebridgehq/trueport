@@ -40,6 +40,10 @@ async function show(hash) {
       "  An earlier transaction in the same block changed what this one saw. Ethereum's own software,\n  run from the same starting point, gives exactly what Stellar gave.",
     )
   else console.log('  DIFFERENT from Ethereum')
+  if (r.oldHash)
+    console.log(
+      "  It reads an old block hash, which Stellar does not show to contracts. This is a known limit, listed in the README.\n  With that hash left out, Ethereum's own software gives exactly what Stellar gave.",
+    )
   return r.verdict
 }
 

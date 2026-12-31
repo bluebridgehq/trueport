@@ -1,7 +1,7 @@
 // Runs a real Ethereum transaction again on Stellar and compares the two results.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { encodeRlp, keccak256 } from 'ethers'
-import { addState, ask as ethereum, buildCase, loadTransaction, simulate } from './ethereum.mjs'
+import { LESS_GAS, addState, ask as ethereum, buildCase, loadTransaction, simulate, withoutOldHashes } from './ethereum.mjs'
 import { ask, bytes, codeIsStored, fields, hex, list, number, work } from './stellar.mjs'
 
 const NOTHING = '0x' + '0'.repeat(64)
@@ -42,7 +42,7 @@ async function load(hash) {
   }
   const real = await loadTransaction(hash)
   const c = await buildCase(real)
-  return { ...c, control: () => simulate(real, c.before) }
+  return { ...c, control: (overrides) => simulate(real, c.before, overrides) }
 }
 
 function replayArguments({ block, raw, state }) {
@@ -90,10 +90,23 @@ async function complete(c, tell) {
 
 const eventsHash = (logs) => keccak256(encodeRlp(logs.map((l) => [l.address, l.topics, l.data])))
 const summary = ({ ok, gasUsed, logs }) => ({ ok, gas: gasUsed, events: logs.length, eventsHash: eventsHash(logs) })
+
+/// True when old block hashes explain the whole difference: without them, Ethereum's own software gives Stellar's answer.
+async function onlyOldHashes(c, stellar) {
+  const changed = [...c.state.accounts].flatMap(([address, a]) => {
+    const code = withoutOldHashes(a.code)
+    return code ? [[address, { code }]] : []
+  })
+  if (!changed.length) return false
+  const { gasUsed, ...rest } = await c.control(Object.fromEntries(changed))
+  const less = stellar.gas - gasUsed
+  return less > 0 && less % LESS_GAS === 0 && equal(stellar, summary({ ...rest, gasUsed: stellar.gas }))
+}
+
 const equal = (a, b) => ['ok', 'gas', 'events', 'eventsHash'].every((k) => a[k] === b[k])
 
 /// Replays one transaction. The verdict is `same`, `depends` (it needs an earlier transaction from its block, and
-/// Ethereum's own software agrees with Stellar) or `different`. `tell` hears about each step.
+/// Ethereum's own software agrees with Stellar) or `different`, with `oldHash` when that is why. `tell` hears about each step.
 export async function replay(hash, tell = () => {}) {
   tell('reading')
   const c = await load(hash)
@@ -126,7 +139,8 @@ export async function replay(hash, tell = () => {}) {
   Object.assign(result, { stellar, transaction: r.hash, fee: r.fee, share: r.cpu / 4e8 })
   if (equal(stellar, result.ethereum)) return { ...result, verdict: 'same' }
   const want = await control()
-  return { ...result, verdict: want.logs && equal(stellar, summary(want)) ? 'depends' : 'different' }
+  if (want.logs && equal(stellar, summary(want))) return { ...result, verdict: 'depends' }
+  return { ...result, verdict: 'different', oldHash: await onlyOldHashes(c, stellar).catch(() => false) }
 }
 
 /// The same, but it waits when the free Ethereum node turns us away, which says nothing about the transaction.
