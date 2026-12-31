@@ -25,7 +25,7 @@ const pool = async () => {
 const realPrice = async () => Number((await read(live.xlmPriceFeed.ethereum, 'latestRoundData')).answer) / 1e8
 
 // The test USDC comes from Stellar's own test exchange.
-const buy = (key, amount, price) =>
+export const buy = (key, amount, price) =>
   classic(
     key,
     Operation.changeTrust({ asset: USDC }),

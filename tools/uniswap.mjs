@@ -1,13 +1,14 @@
 // The original Uniswap V2, on Stellar.
 //   node tools/uniswap.mjs setup         creates it from the transactions that created it on Ethereum
 //   node tools/uniswap.mjs swap [XLM]    trades XLM for Stellar USDC through it
+//   node tools/uniswap.mjs add [XLM]     puts more XLM and USDC in the pool, so that one trade moves the price less
 //   node tools/uniswap.mjs price         brings the pool back to the real price
 import { formatUnits, parseEther } from 'ethers'
 import { Asset, Networks, Operation } from '@stellar/stellar-sdk'
 import { ORIGINAL, USDC, XLM_PRICE, act, app, read, sameCode, soon } from './app.mjs'
 import { ask as ethereum } from './ethereum.mjs'
-import { keepPrice } from './price.mjs'
-import { ask, bytes, classic, explorer, hex, live, number, payer, record, send, server, who } from './stellar.mjs'
+import { buy, keepPrice } from './price.mjs'
+import { ask, bytes, classic, explorer, fill, hex, live, number, payer, record, refill, send, server, who } from './stellar.mjs'
 
 const PRICES = 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63'
 const POOL_XLM = 2000
@@ -99,8 +100,26 @@ async function swap(xlm = '10') {
   await use(`Sent the ${short(got)} USDC out to ${key.publicKey().slice(0, 6)}…, as ordinary Stellar USDC`, usdc.ethereum, 0, 'withdraw', key.publicKey(), got)
 }
 
+async function add(xlm = '20000') {
+  const { uniswap, usdc } = live
+  while (await keepPrice());
+  const [has, dollars] = await read(uniswap.pair, 'getReserves')
+  const coins = parseEther(xlm)
+  // A little more than its share, because someone may trade in between. What is left stays ours.
+  const share = (coins * dollars * 102n) / (has * 100n)
+  const price = Number(dollars) / 1e7 / (Number(has) / 1e18)
+  while (await refill(payer, BigInt(Math.ceil((2 * Number(share)) / 1e7 / price)) + 1000n));
+  console.log(`Bought ${short(share)} test USDC\n   ${explorer(await buy(key, share, price))}`)
+  await fill(mine, Math.ceil(Number(xlm) / 9_990))
+  await send('deposit', who(key.publicKey()), who(usdc.stellar), bytes(mine), number(share, 'i128'))
+  await use('Approved the router', usdc.ethereum, 0, 'approve', uniswap.router, share)
+  const least = [(share * 95n) / 100n, (coins * 95n) / 100n]
+  await use(`Put ${xlm} XLM in the pool, and as much USDC`, uniswap.router, coins, 'addLiquidityETH', usdc.ethereum, share, ...least, mine, soon())
+}
+
 const [command, amount] = process.argv.slice(2)
 if (command === 'setup') await setup()
 else if (command === 'swap') await swap(amount)
+else if (command === 'add') await add(amount)
 else if (command === 'price') console.log((await keepPrice()) ?? 'The pool already has the real price')
-else console.log('Use: node tools/uniswap.mjs setup, or swap 10, or price')
+else console.log('Use: node tools/uniswap.mjs setup, or swap 10, or add 20000, or price')
