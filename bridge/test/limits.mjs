@@ -18,6 +18,9 @@ console.log('ok  it may start 12 more each minute, and never more than 12 at onc
 assert.equal(ask('203.0.113.3', 'trueport_fit', 10), 4)
 console.log('ok  it may check 4 contracts at once, because each check is several replays')
 
+assert.equal(ask('203.0.113.5', 'trueport_loanMoney', 10), 6)
+console.log('ok  it may ask 6 times at once for the XLM that a loan needs')
+
 const wrong = { method: 'trueport_fit', params: ['0x12'] }
 for (let i = 0; i < 10; i++) assert.equal((await answer(wrong, '203.0.113.4')).result?.problem.why, 'wrong')
 assert.equal(ask('203.0.113.4', 'trueport_fit', 10, Date.now()), 3)
