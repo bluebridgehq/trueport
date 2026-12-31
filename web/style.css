@@ -1374,3 +1374,130 @@ details .use {
   grid-template-rows: 1fr;
   visibility: visible;
 }
+/* How much of one Stellar transaction each replay needed. */
+.lane {
+  position: relative;
+  height: 30px;
+  margin-right: 34px;
+  border-radius: 6px 0 0 6px;
+  border-right: 3px solid #1b1f4e;
+  background: #f4f6fc;
+}
+.lane i,
+.keys i {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #1b1f4e;
+  background: #6c79ee;
+}
+.lane i {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  top: 50%;
+  margin: -7px;
+}
+i[data-went='depends'] {
+  background: #fff;
+}
+i[data-went='different'] {
+  background: #ff5b45;
+}
+i[data-went='big'] {
+  background: #ffc61a;
+  border-radius: 4px;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.keys i {
+  display: inline-block;
+  margin-right: 9px;
+  vertical-align: -1px;
+}
+.most {
+  padding-top: 112px;
+}
+.lanes {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+}
+.lanes li,
+.scale {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 110px;
+  gap: 20px;
+  align-items: center;
+}
+.scale {
+  grid-template-columns: 250px auto 1fr;
+  padding: 0 164px 8px 0;
+  font-size: 15px;
+}
+.scale :last-child {
+  text-align: right;
+}
+.lanes li {
+  border-top: 1px solid #c0c8e4;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.lanes button {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 4px 0;
+  min-width: 0;
+  min-height: 44px;
+}
+.lanes button:hover b {
+  text-decoration: underline;
+}
+.lanes :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lanes b {
+  font-weight: 600;
+}
+.lanes small {
+  font-size: 15px;
+  color: #4d527c;
+}
+.ran {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.ran li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 20px;
+  padding: 4px 0;
+  border-bottom: 1px solid #c0c8e4;
+}
+@media (max-width: 760px) {
+  .lanes li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 16px;
+    padding: 10px 0;
+  }
+  .lanes .lane {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+  .scale {
+    grid-template-columns: auto 1fr;
+    padding-right: 37px;
+  }
+  .scale :first-child {
+    display: none;
+  }
+}

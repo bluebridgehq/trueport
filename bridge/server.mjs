@@ -15,7 +15,13 @@ const LONGEST = 1_000_000
 const PRICE_EVERY = 5 * 60_000
 const REFILL_EVERY = 60 * 60_000
 const zip = promisify(gzip)
-const ELSEWHERE = { 'deployment.json': '../deployment.json', 'ethers.mjs': '../node_modules/ethers/dist/ethers.min.js', 'replays.csv': '../docs/replays.csv' }
+const ELSEWHERE = {
+  'deployment.json': '../deployment.json',
+  'ethers.mjs': '../node_modules/ethers/dist/ethers.min.js',
+  'replays.csv': '../docs/replays.csv',
+  'popular.csv': '../docs/popular.csv',
+  'popular-contracts.csv': '../docs/popular-contracts.csv',
+}
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',

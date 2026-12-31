@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- head -->
+    <title>Will your contract fit on Stellar? Trueport</title>
+    <meta
+      name="description"
+      content="Paste the address of an Ethereum contract. Trueport runs its latest real transactions on Stellar and shows how much room they need."
+    />
+    <script type="module" src="fit.mjs"></script>
+  </head>
+  <body>
+    <!-- header -->
+    <main class="own">
+      <section class="wide city">
+        <div class="say">
+          <h1>Will your contract fit?</h1>
+          <p class="lead">
+            One Stellar transaction can only do so much work. Paste the address of a contract on Ethereum. We take a few of its latest real transactions, run
+            them again on Stellar and show you how much room each one needs.
+          </p>
+        </div>
+        <form class="ask" id="ask">
+          <label class="hide" for="address">The address of a contract on Ethereum</label
+          ><input id="address" name="address" type="text" autocomplete="off" spellcheck="false" placeholder="An address, 0x…" /><button
+            class="go"
+            type="submit"
+            id="go"
+          >
+            Check it
+          </button>
+        </form>
+        <div class="end">
+          <div aria-live="polite">
+            <strong id="end">Or press any contract below.</strong><span id="end-more">You don't need a wallet or any money for this.</span>
+          </div>
+          <div class="lane" id="lane" hidden></div>
+          <ul class="ran" id="ran"></ul>
+          <span class="links" id="next" hidden><a id="bring">Bring this contract to Stellar</a></span>
+        </div>
+      </section>
+
+      <section class="wide city most">
+        <div class="say">
+          <h2>The contracts people use most.</h2>
+          <p class="lead" id="summary"></p>
+        </div>
+        <p class="keys" id="keys"></p>
+        <div>
+          <p class="scale" aria-hidden="true"><span></span><span>Nothing</span><span>The most one transaction can do</span></p>
+          <ol class="lanes" id="lanes"></ol>
+          <button class="plain" type="button" id="every" hidden></button>
+        </div>
+        <p>
+          <a href="popular.csv" download="trueport-popular.csv">Download every result</a> or
+          <a href="popular-contracts.csv" download="trueport-popular-contracts.csv">the list of contracts</a>.
+        </p>
+      </section>
+
+      <section class="wide questions">
+        <h2>Good to know.</h2>
+        <div>
+          <details open>
+            <summary>How were these contracts picked?</summary>
+            <p>
+              By counting. We read 240 Ethereum blocks spread over one day, kept the contracts that at least 20 different wallets had called, and took the 50
+              that used the most gas. Then we took up to 10 recent transactions of each one at random. Every result is in the file, good or bad.
+            </p>
+          </details>
+          <details>
+            <summary>Why do some have fewer dots than transactions?</summary>
+            <p>
+              Some transactions need an earlier one from the same block to go first, so nobody can run them alone. If one never got to run, it has no dot.
+              Neither have 7 that are of a newer kind, which we can't run yet.
+            </p>
+          </details>
+          <details>
+            <summary>Why did one come out different?</summary>
+            <p>
+              It used Zama's private tokens. They make their labels from the hash of the block before, which Stellar doesn't show to contracts. So the labels
+              came out different, and the gas and the number of events were the same.
+            </p>
+          </details>
+          <details>
+            <summary>What if mine is too big?</summary>
+            <p>
+              See which of its transactions are too big. If it is one that does many things at once, splitting it into smaller ones may be enough. If a single
+              action is too big, the contract can't do that action here as it is.
+            </p>
+          </details>
+          <details>
+            <summary>Can I do this from the command line?</summary>
+            <p>Yes, with npm run fit and the address. Add a number after it to try more transactions.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>
