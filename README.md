@@ -8,7 +8,8 @@ instruction at a time. Nobody has to write the app again.
 The original Uniswap and the original Liquity already run in it, on Stellar's test network. You use them with MetaMask, and they
 move Stellar's own XLM and test USDC.
 
-**[Try it live](https://trueport.up.railway.app)**. There is nothing to install, and you don't need a wallet.
+**[Try it live](https://trueport.up.railway.app)** or **[watch the 4 minute demo](https://youtu.be/CBoD2GKoj04)**. There is nothing to
+install, and you don't need a wallet.
 
 [![The home page of Trueport](docs/page.jpg)](https://trueport.up.railway.app)
 
