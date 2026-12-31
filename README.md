@@ -2,22 +2,37 @@
 
 [![checks](https://github.com/bluebridgehq/trueport/actions/workflows/checks.yml/badge.svg)](https://github.com/bluebridgehq/trueport/actions/workflows/checks.yml)
 
-Runs Ethereum apps on Stellar without changing them.
+**Use Ethereum apps on Stellar.** Trueport is one Stellar contract that reads compiled Ethereum contracts and runs them, one
+instruction at a time. Nobody has to write the app again.
 
-Trueport is one Stellar contract that executes Ethereum's contract code exactly as Ethereum does. There are two ways to use it:
+The original Uniswap and the original Liquity already run in it, on Stellar's test network. You use them with MetaMask, and they
+move Stellar's own XLM and test USDC.
 
-* **Bring your Ethereum app to Stellar as it is.** The original Uniswap runs there today, on Stellar's test network, trading
-  Stellar's own XLM and test USDC. So does the original [Liquity](#borrowing-with-liquity), where people lock XLM and borrow dollars.
-* **Check an exchange you already rewrote.** With [Trade check](#trade-check), the exchange asks the Ethereum original before it
-  finishes a trade. It stops the mistake that cost one on Stellar $717,519 in August. It works for exchanges built like Balancer today.
+**[Try it live](https://trueport.up.railway.app)**. There is nothing to install, and you don't need a wallet.
 
-To see it for yourself:
+[![The home page of Trueport](docs/page.jpg)](https://trueport.up.railway.app)
 
-* **Use it:** [trueport.up.railway.app](https://trueport.up.railway.app). Nothing to
-  install, and no wallet needed.
-* **The contract on Stellar:** [`CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA`](https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA)
-* **Check it yourself:** `npm install && npm run prove` tests [our main claims](#check-our-claims) on both live networks, in
-  about a minute.
+## What it does
+
+* **Brings Ethereum apps to Stellar as they are.** Uniswap trades XLM for USDC, and [Liquity](#borrowing-with-liquity) lends dollars
+  against XLM. You can [bring a contract of your own](https://trueport.up.railway.app/bring) by pasting its address.
+* **Protects apps that were rewritten.** With [Trade check](#trade-check), an exchange on Stellar asks the Ethereum original
+  before it finishes a trade. It stops the mistake that cost one exchange $717,519 in August. It works for exchanges built like
+  Balancer today.
+* **Tells you if your app will fit.** [Paste a contract's address](https://trueport.up.railway.app/fit), and it runs that contract's
+  latest real transactions on Stellar and shows how much room each one needed.
+
+## How well it works
+
+| What we tested | Result |
+| --- | --- |
+| Test cases from the Ethereum project | All 628 pass |
+| [1,000 real Ethereum transactions, picked at random](docs/EVIDENCE.md#1000-transactions-at-random) | 786 came out exactly the same and 1 came out different. The other 213 could not be compared: 171 need an earlier transaction from their block, and 42 were not run |
+| [The 50 contracts that did the most work on Ethereum in a day](#will-my-app-fit) | For 43 of them, nothing we tried was too big for Stellar |
+| [250 random trades on an exchange with Trade check](#trade-check) | It cancelled all 129 wrong ones and let all 119 good ones through. The exchange itself refused 2 |
+
+You don't have to take our word for it. `npm run prove` [checks our main claims](#check-our-claims) on both live networks in about a
+minute, and these are on Stellar for anyone to open:
 
 | What happened on Stellar | Transaction |
 | --- | --- |
@@ -29,7 +44,10 @@ To see it for yourself:
 | [A real Ethereum transaction](https://etherscan.io/tx/0x415f8ccf4a33fcf8fa8bf35f7ec41f5f8d7f61d37af8e375ba9eecfe14ef924b) of 1,862,019 gas ran again, with the same result, gas and events | [509b4d99](https://stellar.expert/explorer/testnet/tx/509b4d99ddf835f4c594fe550f71f42d6e05759f3c52d15fa557fc53426da990) |
 | The trick that cost a Stellar exchange $717,519 in August was tried on the same code, and [our guard](#trade-check) cancelled it | [d47d77b7](https://stellar.expert/explorer/testnet/tx/d47d77b7cafbe9705fad995b4f94f25aa2c801f54c5765c9941f2a28f9aad85d) |
 
-[docs/EVIDENCE.md](docs/EVIDENCE.md) has the rest.
+The contract is [`CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA`](https://stellar.expert/explorer/testnet/contract/CB5ARLJBORDXQJV3HFMDXQTJAW7GRW3VZEV6R2BMT4RDLGRWDKEGNZXA),
+and [docs/EVIDENCE.md](docs/EVIDENCE.md) has every other transaction.
+
+It is a working test version. It has had no independent audit, so it should not hold real money yet. See [Limits](#limits).
 
 ## Why
 
@@ -38,7 +56,7 @@ Stellar has to write it again. Curve did that this year:
 [its contracts "couldn't just be copied over"](https://news.curve.finance/curve-is-live-on-stellar), so the
 exchange was rebuilt from the ground up. Meanwhile MetaMask
 [made Stellar a default network](https://en.cryptonomist.ch/2026/10/29/metamask-stellar-integration/) in October
-2026. The users can reach Stellar now, but the Ethereum apps they know cannot follow them.
+2026. The users can reach Stellar now, but the Ethereum apps they know are not there.
 
 | Who | What they get |
 | --- | --- |
@@ -50,11 +68,78 @@ exchange was rebuilt from the ground up. Meanwhile MetaMask
 A team does not have to decide anything first. `npm run bring` and the address of its contract put a copy on the test
 network, so it can see how its app behaves on Stellar before paying for a rewrite.
 
+## Try it
+
+The [live page](https://trueport.up.railway.app) is the quickest way. Everything on it uses free test money.
+
+| Page | What you can do |
+| --- | --- |
+| [Swap](https://trueport.up.railway.app/#swap) | Trade test XLM for test USDC and back through the original Uniswap. Sign with MetaMask, or with a temporary wallet the page makes for you |
+| [Borrow dollars](https://trueport.up.railway.app/borrow) | Lock test XLM in the original Liquity, borrow dollars, and pay them back |
+| [Compare it with Ethereum](https://trueport.up.railway.app/#compare) | Pick a real Ethereum transaction, or paste a recent one. It runs again on Stellar, and you see both results side by side |
+| [Bring a contract](https://trueport.up.railway.app/bring) | Paste the address of a contract on Ethereum. The bytes that created it there create it on Stellar, the two are compared, and you can use the copy |
+| [Will it fit?](https://trueport.up.railway.app/fit) | See how much of Stellar's limit a contract's latest transactions use |
+| [Try to cheat it](https://trueport.up.railway.app/cheat) | Take a payment that somebody really signed, change the amount or send it twice, and see what the contract says |
+| [Trade check](https://trueport.up.railway.app/check) | Try the trick from August on a pool that has the guard and on one that does not |
+| [Proof](https://trueport.up.railway.app/proof) | Look through all 1,000 random transactions, including the one that came out different |
+
+To run it yourself you need Node 22.12 or newer. A test account is made for you.
+
+```sh
+git clone https://github.com/bluebridgehq/trueport.git
+cd trueport
+npm install
+npm start          # then open http://localhost:8790
+```
+
+The same things work without a browser:
+
+```sh
+npm run replay        # picks a real Ethereum transaction from the last minute, runs it again on Stellar and compares the two
+npm run replay all    # does it for the 29 saved in contract/tests/mainnet, which work at any time
+npm run swap          # trades 10 test XLM for test USDC through the original Uniswap code
+npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract from Ethereum on Stellar, here Bored Ape
+npm run fit 0x7a250d5630b4cf539739df2c5dacb4c659f2488d      # says how much of Stellar's limit a contract uses, here Uniswap's router
+npm run loans         # shows the loans that are open in the original Liquity
+npm run hunt          # makes random trades on Comet's August code and on Balancer's original, and finds the mistake
+```
+
+A random transaction sometimes needs an earlier one from its block, or something Stellar does not have. The command then says
+so and why.
+
+While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would, and
+`node bridge/test/pages.mjs` checks every page. Give either one the address of the live page to check that instead.
+
+Ethereum developers can keep their own tools. Foundry works with
+`--rpc-url https://trueport.up.railway.app/rpc --legacy --gas-price 0`.
+
+## How it works
+
+1. MetaMask signs an ordinary Ethereum transaction.
+2. The server in `bridge` wraps it in a Stellar transaction and pays the fee. Anyone could deliver it instead.
+3. The contract works out who signed it, refuses it if it was changed or already used, and runs the Ethereum code
+   one instruction at a time, counting gas as Ethereum does.
+4. When that code moves money or reads a price, the contract calls the real Stellar token or price feed.
+5. If the code fails, everything it did is undone. If it succeeds, the changes are saved on Stellar.
+
+What it does with Stellar:
+
+* **XLM** takes the place of ether, and any Stellar token can be used as an ordinary Ethereum token.
+* **Price feeds** that follow Stellar's SEP-40 standard, such as Reflector, look like an ordinary Chainlink feed to the app.
+* **Stellar accounts** can use the Ethereum apps directly, without an Ethereum key, and can take their money back out.
+* **One transaction** holds all of it, so an app never stops halfway.
+
+Nobody holds an owner key. Balances, code and rules cannot be changed by us or anyone else.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has a diagram, what each part does, who has to be trusted for what, and
+why we built it this way.
+
 ## Borrowing with Liquity
 
 [Liquity](https://www.liquity.org) lets people borrow dollars without selling their coins. It has run on Ethereum since 2021, and its
 code can never be changed. It is 17 contracts that depend on each other, much more than Uniswap, so it is a good test of
-whether an app really can move as it is. All 17 are on Stellar now, with the same code as on Ethereum.
+whether an app really can move as it is. All 17 are on Stellar now. Their code is the same as on Ethereum, apart from what each one
+wrote into itself when it was created, such as the addresses of the others.
 
 What we did there, on [the page](https://trueport.up.railway.app/borrow) and with our own test wallets:
 
@@ -72,8 +157,9 @@ Everything that happened is in [the evidence](docs/EVIDENCE.md#the-original-liqu
 ## Trade check
 
 Rewriting an app can add mistakes that the original never had. Comet is an exchange on Stellar, rewritten from
-Balancer on Ethereum. In August 2026 it [lost $717,519](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it):
+Balancer on Ethereum. In August 2026 it [lost $717,519](https://smartcontractshacking.com/hacks/cometdex-hack-2026):
 someone traded a token for itself, and Comet's code wrote the pool's balance down wrong. Balancer's code gets that right.
+Comet's authors [have fixed it](https://github.com/CometDEX/comet-contracts-v1/pull/12) since.
 
 Balancer's original runs on Stellar now, inside Trueport, so a pool can ask it. `guard` is a small Stellar contract that
 a pool calls at the end of a trade. It has the original make the same trade from the same starting point. If the
@@ -89,7 +175,7 @@ we made the same 250 random trades on all three, picked without any hint about t
 | Cancelled by the guard | | 129 | 0 |
 | Refused by the pool itself | 2 | 2 | 131 |
 
-So the guard stopped every wrong trade, and none of the good ones. Try it on
+In this test, the guard stopped every wrong trade and none of the good ones. Try it on
 [the page](https://trueport.up.railway.app/check), or run `npm run hunt` for trades of your own.
 
 * **What a pool adds:** one file, and one call in each of its two swap functions. [guard/comet](guard/comet) has the
@@ -108,7 +194,7 @@ Uniswap swap uses about 4% of it. To find out about your own contract, paste its
 transactions, runs them again on Stellar and tells you how much of the limit each one used.
 
 We did that for the 50 contracts that did the most work on Ethereum in one day, with up to 10 random transactions of each.
-For 43 of the 50, nothing was too big. These are 12 of them, with the share of the limit their transactions used:
+For 43 of the 50, nothing was too big for Stellar. These are 12 of them, with the share of the limit their transactions used:
 
 | Contract | Ran | Typical | Highest | Too big |
 | --- | --- | --- | --- | --- |
@@ -129,66 +215,14 @@ Six had at least one that was too big, 7 of the 479 in all, and one was not call
 780,000 gas. A row where fewer ran than we tried has some that need an earlier transaction or are of a kind that does not
 work yet. [All 50, and how we picked them](docs/EVIDENCE.md#the-50-contracts-that-did-the-most-work).
 
-For transactions of every kind, we measured the 555 contract transactions that ran out of
-[1,000 taken from Ethereum at random](docs/EVIDENCE.md#1000-transactions-at-random):
+The [1,000 random transactions](docs/EVIDENCE.md#1000-transactions-at-random) say the same about contracts of every kind:
 
-| Gas used on Ethereum | Transactions | Share of the limit, typical | Share of the limit, highest |
-| --- | --- | --- | --- |
-| Under 60,000 | 272 | 1.4% | 2.2% |
-| 60,000 to 150,000 | 192 | 2.0% | 12.9% |
-| 150,000 to 300,000 | 65 | 7.3% | 20.4% |
-| 300,000 to 600,000 | 20 | 13.3% | 58.1% |
-| Over 600,000 | 6 | 56.7% | 97.1% |
-
-* **Fits easily:** 520 of the 555 used less than a tenth of the limit.
+* **Fits easily:** 520 of the 555 contract transactions that ran used less than a tenth of the limit.
 * **Test it first:** anything over 600,000 gas. Some fit and some will not.
 * **Does not fit:** 2 of the 1,000 were too big. They used 2.9 and 6.4 million gas.
 * **Creating a contract** also has to fit. Uniswap's router, 21,943 bytes where Ethereum allows 24,576, used 3.4%.
 
 The rest of what does not work yet is under [Limits](#limits).
-
-## Try it
-
-The [live page](https://trueport.up.railway.app) is the quickest way. To run it yourself you need Node
-22.12 or newer. Everything uses Stellar's free test network, and a test account is made for you.
-
-```sh
-npm install
-npm start          # then open http://localhost:8790
-```
-
-On the page you can:
-
-1. **Replay.** Pick a real Ethereum transaction, or paste the hash of a recent one. It runs again on Stellar, and
-   you see both results side by side.
-2. **Swap.** Trade test XLM for test USDC and back through the original Uniswap. Sign with MetaMask, or with a
-   temporary wallet that the page makes for you.
-3. **Borrow.** Lock test XLM in the original Liquity, borrow dollars, and pay them back.
-4. **Bring a contract.** Paste the address of any Ethereum contract. The bytes that created it on Ethereum create it
-   on Stellar, the two are compared, and you can use the copy.
-5. **Try to cheat it.** Take a payment that somebody really signed, change the amount or send it twice, and see what
-   the contract says.
-6. **Trade check.** Try the trick from August on the pool that has the guard and on the one that does not.
-7. **See every result.** We took 1,000 Ethereum transactions at random. 786 came out exactly the same, 171 need an
-   earlier one from their block and cannot run alone anywhere, 1 came out different, and 42 were not run. All of
-   them are there.
-
-The same things work without a browser:
-
-```sh
-npm run replay        # runs a real, recent Ethereum transaction again on Stellar and compares the two
-npm run replay all    # does it for the 29 saved in contract/tests/mainnet, which never expire
-npm run swap          # trades 10 test XLM for test USDC through the original Uniswap code
-npm run bring 0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d    # puts a contract from Ethereum on Stellar, here Bored Ape
-npm run fit 0x7a250d5630b4cf539739df2c5dacb4c659f2488d      # runs a contract's latest transactions on Stellar and says how much
-                      # of the limit each one used, here Uniswap's router
-npm run loans         # shows the loans that are open in the original Liquity
-npm run hunt          # makes random trades on Comet's August code and on Balancer's original, and finds the mistake
-```
-
-While the page is running, `node bridge/test/tools.mjs` uses it the way an Ethereum app would, and
-`node bridge/test/pages.mjs` checks every page. Give either one the address of the live page to check that instead.
-Foundry works through it too: add `--rpc-url https://trueport.up.railway.app/rpc --legacy --gas-price 0`.
 
 ## What is real and what is not
 
@@ -196,7 +230,7 @@ Real, and you can check each one:
 
 * **The contract** is live on Stellar's test network. Building this repository gives the same bytes.
 * **Uniswap** is the original compiled code from Ethereum, not a copy written for Stellar.
-* **Liquity** is the original compiled code too, all 17 contracts of it.
+* **Liquity** is the original compiled code too, all 17 contracts of it. The only contract we wrote for it passes prices on.
 * **XLM and USDC** are Stellar's own test network tokens. Trueport holds them, and anyone can take theirs back
   out to an ordinary Stellar account.
 * **Signatures** are checked by the contract itself. Our server cannot change a transaction or sign one.
@@ -222,12 +256,11 @@ Not real, or helped along by us:
 
 ## Limits
 
-* In Liquity, swapping LUSD back for XLM directly is closed until 12 January 2027. Its own code keeps that shut for the first 14 days.
-* It has had no independent audit, so it should not hold real money yet.
+* It runs on the test network only. It has had no independent audit, so it should not hold real money yet.
+* Everything has to fit in one Stellar transaction. [Will my app fit?](#will-my-app-fit) has the numbers.
 * MetaMask may show a "Malicious site" warning on the live page. Its checker answered "block" for every address we tried on
   free hosts such as `up.railway.app`, even ones that do not exist, and gave no warning for ordinary domains. Use an
   account with no real money in it, or the temporary wallet.
-* Everything has to fit in one Stellar transaction. [Will my app fit?](#will-my-app-fit) has the numbers.
 * Transactions with blobs or temporary smart accounts (types 3 and 4) are refused. The newest helper contracts,
   for blobs, BLS and Blake2, are missing, and calling one fails safely.
 * Stellar puts data away when nobody has paid to keep it. Everything the page uses is paid for until late June 2027,
@@ -237,22 +270,9 @@ Not real, or helped along by us:
   predictable, so it must not decide a lottery.
 * Whoever issues a Stellar token may be able to freeze it or take it back. That stays true here.
 * A replay can differ when an earlier transaction in the same block changed what this one saw. The command says
-  so, and checks that Ethereum's own software gives the same answer from the same starting point.
-
-## How it works
-
-1. MetaMask signs an ordinary Ethereum transaction.
-2. The server in `bridge` wraps it in a Stellar transaction and pays the fee. Anyone could deliver it instead.
-3. The contract works out who signed it, refuses it if it was changed or already used, and runs the Ethereum code
-   one instruction at a time, counting gas as Ethereum does.
-4. When that code moves USDC or XLM, or reads a price, the contract calls the real Stellar token or price feed.
-   To the Ethereum app they look like an ordinary token and an ordinary Chainlink feed.
-5. If the code fails, everything it did is undone. If it succeeds, the changes are saved on Stellar.
-
-Nobody holds an owner key. Balances, code and rules cannot be changed by us or anyone else.
-
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has a diagram, what each part does, who has to be trusted for what, and
-why we built it this way.
+  so, after checking that Ethereum's own software gives the same answer from the same starting point.
+* In Liquity, swapping LUSD back for XLM directly is closed until 12 January 2027. Its own code keeps that shut for the
+  first 14 days.
 
 ## Check our claims
 
@@ -264,8 +284,8 @@ npm run prove
 It takes about a minute and asks both networks directly, so you do not have to trust our word or our saved
 results. It fails if one of these is not true:
 
-1. The Uniswap contracts on Stellar hold the same code as the ones on Ethereum.
-2. So do the 17 Liquity contracts. A brand new Ethereum key can borrow from them, pay back, and get its XLM out.
+1. The Uniswap contracts on Stellar hold the same code as the ones on Ethereum, apart from the two addresses the router points at.
+2. So do the 17 Liquity contracts, apart from what they wrote into themselves when they were created. A brand new Ethereum key can borrow from them, pay back, and get its XLM out.
 3. Real Ethereum transactions give the same result, gas and events on Stellar. It takes three saved ones at
    random, and one from the last minute.
 4. A brand new Ethereum key can sign a swap, a copy with a changed amount is refused, the same swap is refused
@@ -315,3 +335,7 @@ GitHub runs all of this, and `npm run prove`, on every push.
 
 The bridge remembers only the transactions sent through it, and the live one forgets them when it restarts. They stay
 on Stellar. The contract itself checks every signature.
+
+## License
+
+[MIT](LICENSE).
