@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- head -->
+    <title>Borrow dollars, keep your XLM: Trueport</title>
+    <meta
+      name="description"
+      content="Lock test XLM and borrow dollars from the original Liquity, an Ethereum app that runs on Stellar without being changed."
+    />
+    <script type="module" src="borrow.mjs"></script>
+  </head>
+  <body>
+    <!-- header -->
+    <main class="own">
+      <section class="wide try show loan">
+        <div class="say">
+          <h1>Borrow dollars, keep your XLM.</h1>
+          <p class="lead">
+            This is Liquity. People on Ethereum have used it since 2021 to borrow dollars without selling their coins. Now the same app runs on Stellar. You
+            lock your XLM, get dollars, and pay them back when you want your XLM again.
+          </p>
+          <div class="shop">
+            <div class="deal">
+              <span><small id="lock-says">You lock</small><b id="lock">30,000 XLM</b></span
+              ><span><small id="owe-says">You get</small><b id="owe">1,800 dollars</b></span>
+            </div>
+            <label class="slide" id="slide"><span class="hide">How much XLM to lock</span><input id="amount" type="range" step="500" /></label>
+            <p class="soft" id="safe"></p>
+            <button class="go" type="button" id="next">Connect MetaMask</button>
+            <p class="soft says" aria-live="polite">
+              <span id="says">It's free test money, so you can't lose anything.</span>
+              <a id="says-link" hidden target="_blank" rel="noopener">See it on Stellar</a>
+            </p>
+            <button class="quiet" type="button" id="other">No MetaMask? Use a temporary wallet</button>
+          </div>
+        </div>
+        <div class="view">
+          <div class="room" data-room="loan">
+            <span class="tag" data-at="locked"><span id="tag-locked">Your XLM</span></span
+            ><span class="tag" data-side="left" data-at="line"><span id="tag-line">The lowest it may go</span></span
+            ><span class="tag" data-at="debt"><span id="tag-debt">Your loan</span></span>
+          </div>
+          <div class="fall">
+            <label for="fall"><strong>What if the price of XLM falls?</strong></label>
+            <input id="fall" type="range" min="40" max="130" value="100" step="1" />
+            <p aria-live="polite" id="fall-says"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wide who loan-steps">
+        <div>
+          <h3>Lock</h3>
+          <p>Your XLM goes into Liquity's contract. Nobody can spend it, and no company holds it for you.</p>
+        </div>
+        <div>
+          <h3>Borrow</h3>
+          <p>You get LUSD, Liquity's own dollar. You pay one small fee, 0.5% today, and no interest.</p>
+        </div>
+        <div>
+          <h3>Pay back</h3>
+          <p>Whenever you like. All your XLM comes back to you in the same moment.</p>
+        </div>
+      </section>
+
+      <section class="wide city most">
+        <div class="say">
+          <h2>Every loan open right now.</h2>
+          <p class="lead">
+            The further right a loan sits, the safer it is. Once a loan falls behind the red line, its XLM is worth less than 110% of the debt, and anyone may
+            close it. Liquity pays them for doing it.
+          </p>
+        </div>
+        <div>
+          <p class="scale" id="loans-scale" aria-hidden="true"><span></span><span>Just covered</span><span>Worth three times the loan</span></p>
+          <ol class="lanes loans" id="loans"></ol>
+          <p class="soft" id="loans-more" hidden></p>
+        </div>
+      </section>
+
+      <section class="wide build">
+        <div class="say">
+          <h2>We let one fail, to see.</h2>
+          <p id="story"></p>
+          <p id="story-more"></p>
+          <span class="links"
+            ><a id="opened" target="_blank" rel="noopener">See the loan open</a><a id="closed" target="_blank" rel="noopener">See it closed</a></span
+          >
+        </div>
+        <table class="slip">
+          <caption class="hide">
+            What happened when the loan was closed
+          </caption>
+          <tbody id="slip"></tbody>
+        </table>
+      </section>
+
+      <section class="wide questions">
+        <h2>Good to know.</h2>
+        <div>
+          <details open>
+            <summary>Is this really Liquity?</summary>
+            <p>
+              It is the same code. Liquity is 17 contracts, and we compared each one here with the one on Ethereum, byte for byte. We have no link with the
+              people who made it, and the dollars here are test dollars.
+            </p>
+          </details>
+          <details>
+            <summary>Did you have to add anything?</summary>
+            <p>
+              One small contract. Liquity compares each new price with the one before it, and Stellar's price feed gives out only the newest. Ours remembers the
+              last two. It never makes a price up or changes one.
+            </p>
+          </details>
+          <details>
+            <summary>Why is the smallest loan 1,800 dollars?</summary>
+            <p>
+              Liquity's authors set it, and nobody can change it. Very small loans would cost more to close than they are worth. That's why we give you so much
+              test XLM.
+            </p>
+          </details>
+          <details>
+            <summary>I borrowed 1,800. Why do I owe 1,809?</summary>
+            <p>
+              The 9 is Liquity's fee. When you pay back, this page buys the missing 9 with a little of your XLM, through the original Uniswap. So two Ethereum
+              apps work together here, the way they do on Ethereum.
+            </p>
+          </details>
+          <details>
+            <summary>What have you not tested?</summary>
+            <p>
+              Swapping LUSD straight for somebody's locked XLM, which Liquity doesn't allow in its first 14 days. Liquity also has a second price source for
+              emergencies, and that one doesn't exist on Stellar.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <!-- footer -->
+  </body>
+</html>

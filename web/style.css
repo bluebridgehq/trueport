@@ -1002,9 +1002,6 @@ details .use {
   vertical-align: -1px;
 }
 @media (max-width: 1080px) {
-  .bar nav a {
-    padding: 0 10px;
-  }
   .who {
     gap: 32px;
   }
@@ -1031,7 +1028,7 @@ details .use {
     left: -10px;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1130px) {
   .bar .menu {
     display: block;
     margin-left: auto;
@@ -1499,5 +1496,80 @@ i[data-went='big'] {
   }
   .scale :first-child {
     display: none;
+  }
+}
+
+/* Borrowing. */
+.loan .slide {
+  display: block;
+}
+.own .loan .room {
+  position: relative;
+  top: 0;
+  height: clamp(400px, calc(100vh - 330px), 560px);
+}
+.fall {
+  max-width: 500px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fall strong {
+  font-family: 'Funnel Display', 'Funnel Sans', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 23px;
+  letter-spacing: -0.022em;
+}
+.fall p {
+  min-height: 54px;
+}
+.loan-steps {
+  padding-top: 72px;
+  padding-bottom: 0;
+}
+.loans li {
+  grid-template-columns: 250px minmax(0, 1fr) 124px;
+}
+#loans-scale {
+  padding-right: 144px;
+}
+.loans .lane {
+  margin-right: 0;
+  border: 0;
+  border-radius: 6px;
+}
+.loans .lane:before {
+  content: '';
+  position: absolute;
+  left: 5%;
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #ff5b45;
+}
+.loans .plain {
+  text-align: center;
+  padding: 0 16px;
+}
+@media (max-width: 760px) {
+  .loans li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #loans-scale {
+    padding-right: 0;
+  }
+  .own .loan .room {
+    height: 84vw;
+  }
+  .loan .tag[data-side='left'] {
+    display: none;
+  }
+  .loan .view {
+    order: 1;
+  }
+  .loan .shop {
+    order: 2;
   }
 }
