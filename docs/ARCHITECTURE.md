@@ -37,7 +37,7 @@ flowchart TD
 | The server | `bridge` | Speaks Ethereum's language to wallets, passes signed transactions on, serves the page |
 | The guard | `guard` | Lets a Stellar pool ask the Ethereum original before it finishes a trade |
 | The page | `web` | Plain HTML, CSS and JavaScript, with nothing to build |
-| The commands | `tools` | Replay, bring a contract, swap, deploy, and prove our claims |
+| The commands | `tools` | Replay, bring a contract, swap, set up Liquity, deploy, and prove our claims |
 
 Inside the contract, each file has one job:
 
@@ -137,6 +137,22 @@ contract cannot check that the node told the truth.
 
 Some transactions only work after an earlier one in the same block. For those we ask Ethereum's own software to run
 it alone from the same starting point, and check that it gives the same answer as Stellar.
+
+## A larger app: Liquity
+
+Uniswap is three contracts and a pool. Liquity is 17 that call each other all the time, which makes it a better test. Opening a
+loan runs code in seven of them, in a single Stellar transaction.
+
+* **How it got here.** `tools/liquity.mjs` takes the bytes that created each contract on Ethereum, changes only the addresses given at
+  creation, sends them in the same order, and joins the contracts up. After that they have no owner.
+* **Where the price comes from.** Liquity reads a Chainlink feed and compares the newest price with the one before. The door to
+  Reflector gives only the newest. So `PriceRounds.sol` stands between them and remembers the last two it was shown. Anyone may
+  show it the newest, and our server does so every hour. Liquity stops trusting a feed that jumps more than 50% between two prices.
+* **Its backup feed.** On Ethereum that is Tellor, and here nobody feeds it. Liquity sees that it gives nothing and uses the main one.
+* **How loans stay in order.** Liquity keeps them sorted by how safe they are. Whoever opens a loan may say where it belongs, so that
+  the contract does not have to search. The page asks for that place first, for free.
+* **The missing 9 dollars.** A borrower gets 1,800 and owes 1,809, so somebody has to sell them 9. A Uniswap pool with LUSD
+  and USDC does that, and the page goes through it when you pay back.
 
 ## Trade check for Stellar pools
 
