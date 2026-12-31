@@ -29,6 +29,7 @@ export const explorer = (hash) => `https://stellar.expert/explorer/testnet/tx/${
 
 const MOST_COMPUTING = 400_000_000
 const PER_NAME = 60_000
+const FROM_FAUCET = 9_990n // of the 10,000 XLM a new account gets, so it can pay the fee
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -322,6 +323,16 @@ export async function refill(account = payer, low = 3000n) {
   await classic(extra, Operation.accountMerge({ destination }))
   return true
 }
+
+/// Fills an Ethereum address with test XLM straight from the faucet: that many new accounts each hand over what they got.
+export const fill = (address, accounts) =>
+  Promise.all(
+    Array.from({ length: accounts }, async () => {
+      const key = Keypair.random()
+      await askFaucet(key.publicKey())
+      return deliver(call('deposit', [who(key.publicKey()), who(live.xlm), bytes(address), number(FROM_FAUCET * 10_000_000n, 'i128')]), key)
+    }),
+  )
 
 // Extra accounts worked out from the paying one, so people do not wait for each other.
 const helper = (n) =>
