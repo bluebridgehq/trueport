@@ -2,7 +2,7 @@
 
 Everything here is on Stellar's public test network and can be checked without trusting us. Add a
 transaction hash to `https://stellar.expert/explorer/testnet/tx/` to see it. `npm run prove` checks the main
-claims again, live, in about half a minute.
+claims again, live, in about a minute.
 
 ## The contract
 
@@ -33,10 +33,58 @@ addresses given at creation differ, because they point at the copies on Stellar.
 | 10 XLM traded for 1.0989703 USDC by a Stellar account | `a6651b22875c84b45300a484ecd353fe825486cd70c9df526c83f1841bd43146` |
 | That USDC sent out to the ordinary Stellar account | `964d5cf5b65950cc01f99f5838a6a2751a0e3b758a83b985ccee060eb2babd4e` |
 | 10 XLM traded for 1.0412 USDC, signed with an Ethereum key in the wallet page | `64e5eb1024b9f9bee02c4fe8f17e937452ea77e7ba3d0b0c26fa484a437cf1bf` |
-| 10 XLM traded for 1.021258 USDC, approved by a person in MetaMask | `d8690286e3e40991b315e423f45c9683a58d0970f394b03aa5e21a5dc7e61c68` |
 | Uniswap allowed to take 1.9479 USDC, signed with an Ethereum key in the wallet page | `0807adc99e5c5c090b2eea839a63b53fbde521d50195d33ca5f6f44730191dc7` |
 | That USDC traded back for 17.62 XLM | `3f8010546405177ebec32ca1d760d2a39db72201f634a8603d1b39fb347724fb` |
 | The pool brought back from 0.0868 to 0.1095, the real price, by an account of ours | `4c0119f06daf070545c842f2a326ef04b171695c221cdeb3f6813f345375fb0c` |
+| 20,000 XLM and as much USDC added to the pool, so that one trade moves its price less | `e0065284a7c8902bb4688cd15f0af33d0892c74f24252c56cdd060d98307f527` |
+
+## The original Liquity
+
+People lock XLM and borrow dollars. Each of the 17 contracts was created on Stellar by sending the bytes that created it on
+Ethereum. Together they are 102,765 bytes. All of them are identical, apart from 506 bytes that three of the contracts write into
+themselves when they are created, such as the time and the addresses they were given.
+
+| Contract | On Ethereum | On Stellar | Created on Stellar | Bytes |
+| --- | --- | --- | --- | --- |
+| ActivePool | `0xDf9Eb223bAFBE5c5271415C75aeCD68C21fE3D7F` | `0x732f3e3286b30f26762d25a07864dc09039d6fb8` | `13194fa6a048cddd7ea123a66df596fc7141e65b334f63cb94ba0859d1738468` | 3,005 |
+| BorrowerOperations | `0x24179CD81c9e782A4096035f7eC97fB8B783e007` | `0x49aaa7d0a3a4fc99c5872975c4284003a230397b` | `880242596f553d3f2658bda85966a476b5f8838622cecdd023ea31e06ba04c86` | 14,129 |
+| TroveManager | `0xA39739EF8b0231DbFA0DcdA07d7e29faAbCf4bb2` | `0x50c60e985b951e8915ed06c98a285e9b32644e03` | `33eaeef2c7dd5e35a047d71c86df757b99a325d98ab0e3524164b6488f0aebb8` | 23,163 |
+| CollSurplusPool | `0x3D32e8b97Ed5881324241Cf03b2DA5E2EBcE5521` | `0x808509c5303fe2aac635b7ccedea55783c06cccb` | `cf86dc482f3104c9bce5f55b83765a78e22e0133d6a1085d1b44ab76584d3608` | 2,874 |
+| CommunityIssuance | `0xD8c9D9071123a059C6E0A945cF0e0c82b508d816` | `0x325c61383977d443002c0488f043e5fd2110c6b4` | `a0d9eb159c49b64eeed187b3b7acb5da8dbcfb55a8d4d960c3aa066428c9e25b` | 2,892 |
+| DefaultPool | `0x896a3F03176f05CFbb4f006BfCd8723F2B0D741C` | `0x6699512bf54a007ed6249988a9f2ddea15f6c181` | `a1c9c79e2a36a482f34bb873f2b1a124ea2daf01b332738e32ecc264269e672e` | 2,456 |
+| HintHelpers | `0xE84251b93D9524E0d2e621Ba7dc7cb3579F997C0` | `0x9934a15d45a863bfc935893b5da1c8432df85556` | `8f59620ae28388b3cca3e228fb3e9b2f8100d35ee667f47187a4df8c8e1d2162` | 5,207 |
+| LockupContractFactory | `0x2eBeF24dA09489218Ba2BECb01867F6DaAeDcD4B` | `0xc173faf60a74673c3a500b19d39b214b71e4ae27` | `b1e7045c69a3e88c50642bb6910a36b05706431526dee4aeab9b502010d4ec52` | 3,340 |
+| LqtyStaking | `0x4f9Fbb3f1E99B56e0Fe2892e623Ed36A76Fc605d` | `0x72d474fb2bf8ab6531601c43f781769b5b4973cc` | `307c95e7439f6479f7d61138c62750cc48fface1ec77ba3250881bf2175380e7` | 5,406 |
+| PriceFeed | `0x4c517D4e2C851CA76d7eC94B805269Df0f2201De` | `0x87f1766e60b7fbf9b943496f752e6bded061c95d` | `4ec2327b1d041cfc695d816b3bca8700eca9d1c2050c922f76914ef170e962e6` | 4,582 |
+| SortedTroves | `0x8FdD3fbFEb32b28fb73555518f8b361bCeA741A6` | `0x3e93f73e472e081b4a160ddcc666ecb93c23024b` | `09af246fe58f3e2547137813b7eb1bf0b84460d9a4b4c3c751fdc22997550213` | 6,350 |
+| StabilityPool | `0x66017D22b0f8556afDd19FC67041899Eb65a21bb` | `0xedeb926e14d57b61db2c2dba492f124ea237b327` | `fef0b99756fae14df6e9d92adc9393dbb8406ae7f28c270f710c606ee3dcfdf8` | 14,628 |
+| GasPool | `0x9555b042F969E561855e5F28cB1230819149A8d9` | `0x2d0503418cef5501db14dc1d9e3aa5bee0627aab` | `c25294d8633205a36e7a12150d94ff0ebf6c950755c6c5e687db8d0e8e892e40` | 63 |
+| LusdToken | `0x5f98805A4E8be255a32880FDeC7F6728C6568bA0` | `0xdd6fb7f2a99dbba13fe25cd47240387f09255813` | `2299eb0a0747fbdba5c50df2451d8469ffa67ba6976c9a075577e5d38ba741a7` | 5,297 |
+| LqtyToken | `0x6DEA81C8171D0bA574754EF6F8b412F2Ed88c54D` | `0xbee81689d9707f43a136e387001dba70f13bed28` | `bf9634fbce787d4b38749437b2c196b2e62db19ff8c3d56efcfde5f8f10de4d8` | 5,621 |
+| Tellor | `0xAd430500ECDa11E38C9bCB08a702274b94641112` | `0x7f99676afe643109554e2893c3c29a679c341182` | `8dc52ee620d1e8653a155e3ec25e66b488b789075f2ff4c10d41e1620f305b10` | 893 |
+| MultiTroveGetter | `0xFc92d0E9Fa35df17E3A6d9F40716ca2cE749922B` | `0xaae591385f4384ab47682c353a0ea42ba0fbd45c` | `77226dc9613eb3ee541738128af3206b4bd2d2aaed83e747fccc480faa987ba3` | 2,859 |
+
+`node tools/liquity.mjs setup` did this. It also makes the 12 calls that join them up, as Liquity's authors did in 2021, and
+after that nobody can change them. `deployment.json` has those transactions. We ran the command a second time from nothing, with
+another account, and it worked there too.
+
+| What happened | Stellar transaction |
+| --- | --- |
+| 30,500 XLM locked and 1,800 dollars borrowed, signed with an Ethereum key on the page | `3c156a1db730d0aab32d90aa7118df0b6108b551b8961302717398a969a536db` |
+| The 9 dollars for the fee bought on Uniswap, the loan paid back, and all 30,500 XLM returned | `fb13d35721604904b6f75bb1a7a2f28ddbcc9c6dfd34d07c90dbbdcbc1facbaa` |
+| Another loan opened with 20,328.49 XLM for 2,009 dollars, covered 110.04% at $0.10874904 | `de9c20289b20a664f08f45a1690b8ae215af507a610824affddee49b16589640` |
+| The price fell to $0.10859469, so it was covered 109.88%, and it was closed. The safety pool paid the debt and got 20,226.85 XLM. Whoever closed it got 200 dollars and 101.64 XLM. This used 12.6% of the limit | `575cfd126e578dc3b01b94dd26aa4a13c57150ffee19d6f47c30fa35f41ee20f` |
+| A Uniswap pool opened with 2,000 LUSD and 2,000 test USDC | `cf39e1bd9a6f20a00aa0292e8d5d63058b359e80a32269bd8c42227cd5cb3cf2` |
+
+The one contract we added is `PriceRounds`, at `0x84a0cbabd62cf60af75a3391a12c19eef078cd02`. `tools/liquity/PriceRounds.hex` is what
+Solidity 0.8.24 makes of `tools/liquity/PriceRounds.sol`:
+
+```sh
+solc --optimize --optimize-runs 200 --evm-version shanghai --metadata-hash none --no-cbor-metadata --bin PriceRounds.sol
+```
+
+Not tried: exchanging LUSD for XLM directly, which Liquity keeps closed for its first 14 days, and what happens when all loans
+together are covered less than 150%.
 
 ## Other contracts brought from Ethereum
 
