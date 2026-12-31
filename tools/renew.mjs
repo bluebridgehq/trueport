@@ -7,6 +7,7 @@ import { keccak256 } from 'ethers'
 import { Address, xdr } from '@stellar/stellar-sdk'
 import { app, soon } from './app.mjs'
 import { attempt } from './check.mjs'
+import { NOBODY, liquity } from './liquity.mjs'
 import { saved } from './replayer.mjs'
 import { bytes, extend, list, live, maybe, refill, server, symbol, touches, who, word } from './stellar.mjs'
 
@@ -23,11 +24,22 @@ const { uniswap, challenge, usdc, xlm, xlmPriceFeed } = live
 const view = (to, xlmSent, name, ...args) =>
   touches('view', bytes(challenge.wallet), maybe(to), word(BigInt(xlmSent) * 10n ** 18n), bytes(app.encodeFunctionData(name, args)))
 
+const borrow = (name, asks, ...args) =>
+  touches('view', bytes(live.liquity.ours), maybe(live.liquity[name]), word(0), bytes(liquity.encodeFunctionData(asks, args)))
+
 const used = (
   await Promise.all([
     view(uniswap.router, 1, 'swapExactETHForTokens', 0, [uniswap.weth, usdc.ethereum], challenge.wallet, soon()),
     view(uniswap.factory, 0, 'getPair', uniswap.weth, usdc.ethereum),
     view(xlmPriceFeed.ethereum, 0, 'latestRoundData'),
+    view(uniswap.router, 1, 'swapETHForExactTokens', 10n ** 15n, [uniswap.weth, usdc.ethereum, live.liquity.lusdToken], challenge.wallet, soon()),
+    borrow('borrowerOperations', 'withdrawLUSD', 10n ** 17n, 10n ** 18n, NOBODY, NOBODY),
+    borrow('borrowerOperations', 'closeTrove'),
+    borrow('troveManager', 'liquidate', live.liquity.ours),
+    borrow('stabilityPool', 'provideToSP', 10n ** 15n, NOBODY),
+    borrow('multiTroveGetter', 'getMultipleSortedTroves', 0, 1),
+    borrow('rounds', 'remember'),
+    ...['hintHelpers', 'lockupContractFactory', 'gasPool'].map((name) => touches('code', bytes(live.liquity[name]))),
     ...[GATEWAY, challenge.wallet, challenge.shop].map((a) => touches('account', bytes(a))),
   ])
 ).flat()
