@@ -140,6 +140,44 @@ came out the same as on Ethereum, with 317,992 gas and 14 events.
 same starting state. The other 149 were refused before they started. In Ethereum's own blocks, each of those has an
 earlier transaction in the same block that it was waiting for: one from the same sender, or a payment to it.
 
+### The 50 contracts that did the most work
+
+On 31 December 2026 we read 240 Ethereum blocks spread over one day, 26742399 to 26749569. We kept the contracts that at
+least 20 different wallets had called, and took the 50 that used the most gas. Then we tried up to 10 transactions of each,
+picked at random from the last 15 minutes, in five rounds of two. This is one run, with nothing left out.
+[popular-contracts.csv](popular-contracts.csv) has the 50, and [popular.csv](popular.csv) has every transaction.
+
+| Result | Transactions |
+| --- | --- |
+| The same result, gas and events as Ethereum | 354 |
+| Needs an earlier transaction from its block, so it cannot run alone | 110 |
+| Different | 1 |
+| Too big for one Stellar transaction | 7 |
+| A kind we refuse: blobs and temporary smart accounts | 7 |
+
+Of the 110 that cannot run alone, 66 ran and gave the same answer as Ethereum's own software from the same starting state.
+The other 44 were refused before they started, and Ethereum's software refuses them too.
+
+How much of the limit they used depends mostly on their size. These are the 421 that ran and the 7 that were too big:
+
+| Gas used on Ethereum | Ran | Share of the limit, typical | Share of the limit, highest | Too big |
+| --- | --- | --- | --- | --- |
+| Under 60,000 | 69 | 1.3% | 3.7% | 0 |
+| 60,000 to 150,000 | 120 | 3.7% | 7.0% | 0 |
+| 150,000 to 300,000 | 144 | 6.9% | 15.4% | 0 |
+| 300,000 to 600,000 | 73 | 16.2% | 29.1% | 0 |
+| Over 600,000 | 15 | 36.9% | 60.7% | 7 |
+
+The 7 used between 787,050 and 5,206,352 gas and came from six contracts: Uniswap's Universal Router (two), OpenSea
+Seaport, ParaSwap, Multicall3, DexRouter `0x8feab8…` and `0xbc1d97…`, which has no published name.
+
+**The different one** is `0x7a24a26b97b6b4c8a9ebe310e6aaf5a2087b14718c51820a186894c4cf5f3905`. It has the same gas and the
+same number of events, but the events say something else. It uses Zama's private tokens, and Zama's published code makes the
+label of every private number from the hash of the block before. Stellar does not show contracts old block hashes, so the
+labels are not the same. This is the limit that also stopped the different one above.
+
+One of the 50, `0x9689992f…`, was not called in the minutes we tested, so it has no result.
+
 ### All 29 saved transactions
 
 `contract/tests/mainnet` keeps 29 real transactions with everything they started from. On 29 December 2026
