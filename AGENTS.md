@@ -14,7 +14,7 @@ use and kept in `.account`, which git ignores.
 
 ```sh
 npm install
-npm run prove     # checks the main claims on both live networks, about half a minute
+npm run prove     # checks the main claims on both live networks, about a minute
 npm start         # the page, on http://localhost:8790
 ```
 
@@ -48,6 +48,9 @@ comet/build.sh    # fetches Comet's code, adds the guard and builds it
 ```
 
 `npm run fit 0x…` runs an Ethereum contract's latest transactions on Stellar and reports how much of the limit each one used.
+`npm run loans` shows the loans open in the original Liquity. `node tools/liquity.mjs setup` creates Liquity again if `deployment.json`
+has no `liquity` in it, which takes a few minutes, and
+`node tools/liquity.mjs fund` opens the first loan and fills its pools.
 `npm run hunt plain 40` makes 40 random trades on a pool and on its original, and reports where they differ.
 
 ## Before changing anything
