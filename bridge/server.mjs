@@ -6,7 +6,8 @@ import { extname } from 'node:path'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { checkPrice } from '../tools/price.mjs'
-import { live, refillAll } from '../tools/stellar.mjs'
+import { remember } from '../tools/liquity.mjs'
+import { live, refillAll, send } from '../tools/stellar.mjs'
 import { answer } from './methods.mjs'
 
 const PORT = Number(process.env.PORT ?? 8790)
@@ -109,8 +110,11 @@ http
 checkPrice()
 setInterval(checkPrice, PRICE_EVERY)
 
-// The accounts that pay for everyone, made before the first visitor needs them.
-const refill = () => refillAll().catch((e) => console.log(`Our accounts were not refilled: ${e.message}`))
+// The accounts that pay for everyone, made before the first visitor needs them. And Liquity's helper sees the newest price.
+const refill = async () => {
+  await refillAll().catch((e) => console.log(`Our accounts were not refilled: ${e.message}`))
+  await remember(send).catch((e) => console.log(`The price was not remembered: ${e.message}`))
+}
 refill()
 setInterval(refill, REFILL_EVERY)
 
