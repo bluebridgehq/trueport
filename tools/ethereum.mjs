@@ -145,6 +145,12 @@ export async function addState(state, wanted, before) {
   fresh.forEach((s, i) => state.slots.set(s, pad(values[i])))
 }
 
+const limited = (next) => async (e) => {
+  if (!/limit reached/i.test(e.message)) throw e
+  await new Promise((done) => setTimeout(done, 1000))
+  return next()
+}
+
 // What Ethereum's own software gets when it runs the transaction from the same starting state.
 export async function simulate({ t, block }, before) {
   const call = { from: t.from, to: t.to ?? undefined, input: t.input, value: t.value, gas: t.gas, nonce: t.nonce }
@@ -159,7 +165,12 @@ export async function simulate({ t, block }, before) {
     prevRandao: block.mixHash,
     baseFeePerGas: block.baseFeePerGas,
   }
-  const [r] = await ask('eth_simulateV1', { blockStateCalls: [{ blockOverrides, calls: [call] }], validation: true }, before)
+  const run = () => ask('eth_simulateV1', { blockStateCalls: [{ blockOverrides, calls: [call] }], validation: true }, before)
+  // Now and then the free node says it reached a limit of its own. That is no answer, and another try may get one.
+  const [r] = await run()
+    .catch(limited(run))
+    .catch(limited(run))
+    .catch(limited(() => Promise.reject(problem('node', 'The Ethereum node reached its limit'))))
   const c = r.calls[0]
   return { ok: c.status === '0x1', gasUsed: Number(c.gasUsed), logs: plain(c.logs) }
 }

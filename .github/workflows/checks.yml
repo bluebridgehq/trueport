@@ -90,6 +90,7 @@ jobs:
       - run: node tools/test/price.mjs
       - run: node tools/test/behind.mjs
       - run: node tools/test/clock.mjs
+      - run: node tools/test/limited.mjs
       - run: node bridge/test/limits.mjs
       - run: npm run prove
       - name: Use it the way an Ethereum app and the pages would

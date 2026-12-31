@@ -46,7 +46,7 @@ async function sameResults(ok) {
   // Some cannot run alone, because of an earlier one in their block, or are too big. Those are named, not hidden.
   for (let tries = 0; tries < 6; tries++) {
     const [hash] = await recent(1)
-    const r = await replay(hash).catch((e) => (['big', 'kind'].includes(e.why) ? { skipped: e.message } : Promise.reject(e)))
+    const r = await replay(hash).catch((e) => (['big', 'kind', 'node'].includes(e.why) ? { skipped: e.message } : Promise.reject(e)))
     if (r.verdict === 'depends') r.skipped = 'it needs an earlier transaction from its block'
     if (!r.skipped) return tell(r, 'from the last minute')
     ok(`skipped ${hash.slice(0, 10)}…: ${r.skipped}`, null, '--')
