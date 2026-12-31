@@ -13,6 +13,7 @@
     "replay": "node tools/replay.mjs",
     "swap": "node tools/uniswap.mjs swap",
     "bring": "node tools/bring.mjs",
+    "fit": "node tools/fit.mjs",
     "hunt": "node tools/hunt.mjs",
     "renew": "node tools/renew.mjs",
     "format": "prettier --write \"**/*.{mjs,css,html}\"",
