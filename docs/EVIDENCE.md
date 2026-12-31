@@ -109,7 +109,7 @@ The wallet holds 90 XLM. If any of the tricks worked, that would change.
 
 ## Trade check
 
-In August 2026 Comet, an exchange on Stellar, [lost $717,519](https://olympix.security/exploits/cometdexs-718k-loss-and-how-olympix-would-have-prevented-it)
+In August 2026 Comet, an exchange on Stellar, [lost $717,519](https://smartcontractshacking.com/hacks/cometdex-hack-2026)
 to a mistake that Balancer's original does not have. These are three pools of ours on the test network, each with
 80% XLM and 20% USDC, and the guard that asks the original.
 
@@ -178,6 +178,16 @@ run, minutes after they happened. Every kind was allowed in, including the ones 
 
 Of the 786 that were the same, 532 called or created a contract and the other 254 were plain payments. The largest used
 2,313,467 gas on Ethereum, and 97% of the computing one Stellar transaction may use.
+
+These are the 555 contract transactions that ran, with the share of the computing one Stellar transaction may use:
+
+| Gas used on Ethereum | Transactions | Share of the limit, typical | Share of the limit, highest |
+| --- | --- | --- | --- |
+| Under 60,000 | 272 | 1.4% | 2.2% |
+| 60,000 to 150,000 | 192 | 2.0% | 12.9% |
+| 150,000 to 300,000 | 65 | 7.3% | 20.4% |
+| 300,000 to 600,000 | 20 | 13.3% | 58.1% |
+| Over 600,000 | 6 | 56.7% | 97.1% |
 
 **The different one** is `0x5efe9883a77d6a3923fc6d2c6c80a67c1d003c961695de6fa79881ecf27b9600`. Its contract compares the
 hash of the block before with one it was given. Stellar does not show contracts old block hashes, so ours answers
